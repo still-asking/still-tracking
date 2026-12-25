@@ -1,0 +1,8 @@
+Additional permission under GNU AGPL version 3 section 7
+
+If you modify this Program, or any covered work, by linking or combining it
+with a software development kit or driver library supplied by the
+manufacturer of a sensor device for the purpose of operating that device
+(a "Vendor SDK"), the licensors of this Program grant you additional
+permission to convey the resulting work. The Corresponding Source for such
+a work need not include the source code of the Vendor SDK.

@@ -1,3 +1,9 @@
+<!--
+SPDX-FileCopyrightText: 2026 Still Asking SAS
+
+SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+-->
+
 # AGENTS.md
 
 Instructions for AI agents working in this repository.
