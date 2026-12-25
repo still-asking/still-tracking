@@ -99,7 +99,7 @@ AI can only write what follows from a decision I have already made.**
 5. **Everything labelled:** My commits carry `Assisted-by:` when AI helped me write, and `Generated-by:` when AI wrote and I reviewed.
 6. **Exceptions are visible:** If I ship generated code I have not fully absorbed, I open an issue saying so, and I come back to it later.
 
-The hand-written areas of the codebase are listed in [TODO: link], and the instructions given to AI agents (`AGENTS.md`) tell them not to modify those areas unless I ask.
+The hand-written areas of the codebase are listed in [AGENTS.md](AGENTS.md#hand-written-areas), and the instructions given to AI agents (`AGENTS.md`) tell them not to modify those areas unless I ask.
 
 _And first disclosure: I asked Claude to draft sections of this document and to make sure this document is coherent, as well as to correct the typos (so ironic I know...)_
 
