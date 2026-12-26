@@ -1,0 +1,22 @@
+StillTracking logo licence
+
+Copyright 2026 Still Asking SAS. All rights reserved, except as stated here.
+
+The StillTracking logo and icon (the "Logo") are not covered by the licence
+of the StillTracking software.
+
+You may, without asking:
+
+1. copy and distribute the Logo, unmodified, as part of an unmodified copy of
+   StillTracking;
+2. keep the Logo, unmodified, in a copy of the source repository used to
+   prepare contributions to StillTracking;
+3. show the Logo, unmodified, to refer to StillTracking, for example in an
+   article, a talk or the documentation of an installation that uses it, as
+   long as this does not suggest that Still Asking SAS endorses or is
+   affiliated with you.
+
+If you distribute a modified version of StillTracking, or make one available
+to others over a network, remove the Logo or replace it with your own.
+
+Any other use needs written permission from Still Asking SAS.
