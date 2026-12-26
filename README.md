@@ -5,10 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-
 -->
 
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-dark.svg">
-    <img alt="StillTracking" src="docs/assets/logo-light.svg" width="420">
-  </picture>
+  <img alt="StillTracking" src="docs/assets/logo-banner.svg" width="400">
 </h1>
 
 ## What is it?
