@@ -8,6 +8,7 @@
 #include <spdlog/common.h>
 #include <spdlog/fmt/chrono.h>
 #include <spdlog/logger.h>
+#include <spdlog/sinks/rotating_file_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <unistd.h>
 
@@ -32,12 +33,28 @@ std::shared_ptr<spdlog::logger> make_console() {
   return console;
 }
 
+constexpr std::size_t max_file_size = std::size_t{10} * 1024 * 1024;  // 10 MB
+constexpr std::size_t max_old_files = 5;
+
+std::shared_ptr<spdlog::logger> make_file(const Config& config) {
+  std::filesystem::path path = config.log_folder / (config.instance + ".jsonl");
+
+  auto sink = std::make_shared<spdlog::sinks::rotating_file_sink_mt>(path.string(), max_file_size,
+                                                                     max_old_files);
+  auto file = std::make_shared<spdlog::logger>("file", sink);
+  file->set_level(spdlog::level::trace);  // write() already filters levels
+  file->set_pattern("%v");                // the text only no colors
+  file->flush_on(spdlog::level::trace);
+  return file;
+}
+
 struct State {
   std::mutex mutex;
   Config config;
   std::chrono::steady_clock::time_point start_time = std::chrono::steady_clock::now();
   std::map<std::string, Level, std::less<>> log_levels;
   std::shared_ptr<spdlog::logger> console = make_console();
+  std::shared_ptr<spdlog::logger> file;
 };
 
 State& state() {
@@ -119,9 +136,10 @@ void write(Level level, std::string_view module_name, Event event, std::string_v
   // print
 
   const auto spdlog_level = static_cast<spdlog::level::level_enum>(level);
+  std::string json = line.dump(-1, ' ', false, Extras::error_handler_t::replace);
 
   if (wants_json(current.config.console_format)) {
-    current.console->log(spdlog_level, line.dump(-1, ' ', false, Extras::error_handler_t::replace));
+    current.console->log(spdlog_level, json);
   } else {
     std::string text = fmt::format("{:%T} {:<8} {}: {}", floor<milliseconds>(now),
                                    level_name(level), module_name, msg);
@@ -129,6 +147,10 @@ void write(Level level, std::string_view module_name, Event event, std::string_v
       text += " " + extras.dump(-1, ' ', false, Extras::error_handler_t::replace);
     }
     current.console->log(spdlog_level, text);
+  }
+
+  if (current.file) {
+    current.file->log(spdlog_level, json);
   }
 }
 
@@ -168,6 +190,7 @@ void start(const Config& config) {
   State& current = state();
   std::scoped_lock lock(current.mutex);
   current.config = config;
+  current.file = make_file(config);
 }
 
 }  // namespace stilltracking::logging

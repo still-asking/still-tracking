@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <filesystem>
 #include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@ struct Config {
   std::string program;
   std::string instance;
   ConsoleFormat console_format = ConsoleFormat::automatic;
+  std::filesystem::path log_folder = "logs";
 };
 
 class Logger {
