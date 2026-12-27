@@ -13,6 +13,8 @@ namespace stilltracking::logging {
 
 enum class Level { trace, debug, info, warn, error, critical };
 
+enum class ConsoleFormat { automatic, readable, json };
+
 using Extras = nlohmann::ordered_json;
 
 struct Event {
@@ -24,6 +26,7 @@ struct Event {
 struct Config {
   std::string program;
   std::string instance;
+  ConsoleFormat console_format = ConsoleFormat::automatic;
 };
 
 class Logger {

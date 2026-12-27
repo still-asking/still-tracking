@@ -5,12 +5,16 @@
 
 #include "stilltracking/log.hpp"
 
+#include <spdlog/common.h>
 #include <spdlog/fmt/chrono.h>
+#include <spdlog/logger.h>
+#include <spdlog/sinks/stdout_color_sinks.h>
+#include <unistd.h>
 
 #include <chrono>
-#include <cstdio>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <string_view>
@@ -20,11 +24,20 @@ namespace stilltracking::logging {
 // Helpers
 namespace {
 
+std::shared_ptr<spdlog::logger> make_console() {
+  auto sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+  auto console = std::make_shared<spdlog::logger>("console", sink);
+  console->set_level(spdlog::level::trace);  // write() already filters levels
+  console->set_pattern("%^%v%$");            // the text only, coloured by level
+  return console;
+}
+
 struct State {
   std::mutex mutex;
   Config config;
   std::chrono::steady_clock::time_point start_time = std::chrono::steady_clock::now();
   std::map<std::string, Level, std::less<>> log_levels;
+  std::shared_ptr<spdlog::logger> console = make_console();
 };
 
 State& state() {
@@ -48,6 +61,16 @@ std::string_view level_name(Level level) {
       return "critical";
   }
   return "unknown";
+}
+
+bool wants_json(ConsoleFormat console_format) {
+  if (console_format == ConsoleFormat::automatic) {
+    return isatty(STDOUT_FILENO) == 0;
+  } else if (console_format == ConsoleFormat::json) {
+    return true;
+  } else {
+    return false;
+  }
 }
 
 void write(Level level, std::string_view module_name, Event event, std::string_view msg,
@@ -94,7 +117,19 @@ void write(Level level, std::string_view module_name, Event event, std::string_v
   line.insert(extras.begin(), extras.end());
 
   // print
-  std::puts(line.dump(-1, ' ', false, Extras::error_handler_t::replace).c_str());
+
+  const auto spdlog_level = static_cast<spdlog::level::level_enum>(level);
+
+  if (wants_json(current.config.console_format)) {
+    current.console->log(spdlog_level, line.dump(-1, ' ', false, Extras::error_handler_t::replace));
+  } else {
+    std::string text = fmt::format("{:%T} {:<8} {}: {}", floor<milliseconds>(now),
+                                   level_name(level), module_name, msg);
+    if (!extras.empty()) {
+      text += " " + extras.dump(-1, ' ', false, Extras::error_handler_t::replace);
+    }
+    current.console->log(spdlog_level, text);
+  }
 }
 
 }  // namespace
