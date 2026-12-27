@@ -22,7 +22,7 @@ jobs:
         uses: fsfe/reuse-action@v6
 
       - name: Formatting check
-        uses: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run --Werror
+        run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run --Werror
 
       - name: Build and test with all presets
         run: |
