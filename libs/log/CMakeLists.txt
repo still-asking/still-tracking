@@ -9,3 +9,5 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library(stilltracking-log STATIC src/log.cpp)
 target_include_directories(stilltracking-log PUBLIC include)
 target_link_libraries(stilltracking-log PUBLIC nlohmann_json::nlohmann_json PRIVATE spdlog::spdlog)
+
+add_subdirectory(tests)
