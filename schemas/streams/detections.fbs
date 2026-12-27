@@ -1,0 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Still Asking SAS
+// SPDX-FileContributor: Nicolas Désilles
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+//
+include "types.fbs";
+
+namespace stilltracking.messages;
+
+// The measurement time is in the envelope.
+table Detections {
+  source: string (required);              // identifier of the source
+  coordinate_system: string (required);   // identifier of the source or space whose coordinate system the positions are in
+  detections: [Detection] (required);                // can be empty: "nothing seen"
+}
+
+table Detection {
+  position: Vec3 (required);              // metres
+  covariance: Covariance (required);      // 6 values: xx, xy, xz, yy, yz, zz, in square metres
+}
+
+root_type Detections;

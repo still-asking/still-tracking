@@ -1,0 +1,25 @@
+// SPDX-FileCopyrightText: 2026 Still Asking SAS
+// SPDX-FileContributor: Nicolas Désilles
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+
+include "types.fbs";
+
+namespace stilltracking.messages;
+
+// The envelope time is the instant these positions describe.
+table Targets {
+  operator: string (required);            // identifier of the operator that produced these targets
+  coordinate_system: string (required);   // identifier of the space
+  targets: [Target] (required);                      // can be empty: "nobody here"
+}
+
+table Target {
+  id: string (required);                  // unique everywhere, never reused
+  slot: uint;                  // small recycled number, for live use
+  position: Vec3 (required);              // metres
+  velocity: Vec3 (required);              // metres per second
+  confidence: float;           // 0 to 1
+}
+
+root_type Targets;

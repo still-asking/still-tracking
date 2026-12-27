@@ -14,3 +14,4 @@ A row is added in this table in the same change that adds the dependency to Stil
 | nlohmann-json | 3.12.0 | MIT | Handling JSON in the C++ code | [github](https://github.com/nlohmann/json) |
 | spdlog | 1.17.0 | MIT | Fast and configurable logs | [github](https://github.com/gabime/spdlog) |
 | fmt | 12.2.1 | MIT | Used by spdlog for formatting strings | [github](https://github.com/fmtlib/fmt) |
+| FlatBuffers | 26.12.11 | Apache-2.0 | Used for data streams throughout StillTracking | [github](https://github.com/google/flatbuffers) |
