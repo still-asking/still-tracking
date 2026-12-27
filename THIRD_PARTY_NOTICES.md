@@ -5,11 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-
 
 # Third-party notices
 
-**Note:** This is a blank file for now, will be filled in as the project grows.
-
 StillTracking uses the third-party components listed here. Each one remains under its own licence. 
 A row is added in this table in the same change that adds the dependency to StillTracking.
 
 | Component | Version | Licence | How it is used | Source |
 | --------- | ------- | ------- | -------------- | ------ |
-|           |         |         |                |        |
+| Catch2 | 3.16.1 | BSL-1.0 | C++ testing framework | [github](https://github.com/catchorg/catch2) |
+| nlohmann-json | 3.12.0 | MIT | Handling JSON in the C++ code | [github](https://github.com/nlohmann/json) |
+| spdlog | 1.17.0 | MIT | Fast and configurable logs | [github](https://github.com/gabime/spdlog) |
+| fmt | 12.2.1 | MIT | Used by spdlog for formatting strings | [github](https://github.com/fmtlib/fmt) |
