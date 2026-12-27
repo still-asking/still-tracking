@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Still Asking SAS
+# SPDX-FileContributor: Nicolas Désilles
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+
+name: Checks
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-26.04
+    env:
+      VCPKG_ROOT: /usr/local/share/vcpkg
+    steps:
+      - uses: /actions/checkout@v7
+
+      - name: License headers check
+        uses: fsfe/reuse-action@v6
+
+      - name: Formatting check
+        uses: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run --Werror
+
+      - name: Build and test with all presets
+        run: |
+            for preset in debug release asan tsan; do
+              cmake --preset $preset
+              cmake --build $preset
+              ctest --preset $preset
+            done
+
+      - name: clang-tidy check
+        run: git ls-files '*.cpp' | xargs clang-tidy -p build/debug
