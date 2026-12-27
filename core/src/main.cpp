@@ -6,5 +6,5 @@
 #include <cstdio>
 
 int main() {
-  return std::printf("Hello from StillTracking core.\n");
+  std::puts("Hello from StillTracking core.");
 }
