@@ -4,6 +4,9 @@
 # Mac/OSX
 .DS_Store
 
+# Editor files
+.zed/
+
 # Build output
 build/
 
