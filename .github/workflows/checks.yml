@@ -16,7 +16,7 @@ jobs:
     env:
       VCPKG_ROOT: /usr/local/share/vcpkg
     steps:
-      - uses: /actions/checkout@v7
+      - uses: actions/checkout@v7
 
       - name: License headers check
         uses: fsfe/reuse-action@v6
@@ -28,7 +28,7 @@ jobs:
         run: |
             for preset in debug release asan tsan; do
               cmake --preset $preset
-              cmake --build $preset
+              cmake --build --preset $preset
               ctest --preset $preset
             done
 
