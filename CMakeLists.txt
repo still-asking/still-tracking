@@ -17,4 +17,5 @@ enable_testing()
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
 add_subdirectory(libs/log)
+add_subdirectory(libs/messages)
 add_subdirectory(core)
