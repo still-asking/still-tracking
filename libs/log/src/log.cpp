@@ -3,4 +3,4 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
 
-#include "stilltracking/log.hpp"
+#include "stilltracking/log.hpp"  // namespace
