@@ -25,6 +25,9 @@ add_custom_command(
   VERBATIM)
 
 add_library(stilltracking-messages STATIC src/messages.cpp ${generated_headers})
+target_include_directories(stilltracking-messages PUBLIC include)
 # SYSTEM: generated code is not ours, so our warnings do not apply to it
 target_include_directories(stilltracking-messages SYSTEM PUBLIC ${generated_folder})
 target_link_libraries(stilltracking-messages PUBLIC flatbuffers::flatbuffers)
+
+add_subdirectory(tests)
