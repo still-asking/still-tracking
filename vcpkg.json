@@ -1,7 +1,8 @@
 {
   "dependencies": [
     "catch2",
+    "nlohmann-json",
     "spdlog",
-    "nlohmann-json"
+    "flatbuffers"
   ]
 }

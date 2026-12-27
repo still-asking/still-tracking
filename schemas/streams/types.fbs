@@ -1,0 +1,9 @@
+// SPDX-FileCopyrightText: 2026 Still Asking SAS
+// SPDX-FileContributor: Nicolas Désilles
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+
+namespace stilltracking.messages;
+
+struct Vec3 { x: float; y: float; z: float; }
+struct Covariance { xx: float; xy: float; xz: float; yy:float; yz:float; zz:float; }
