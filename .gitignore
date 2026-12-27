@@ -3,3 +3,15 @@
 
 # Mac/OSX
 .DS_Store
+
+# Editor files
+.zed/
+
+# Build output
+build/
+
+# Editor index cache (clangd)
+.cache/
+
+# CMake stuff
+CMakeUserPresets.json

@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Still Asking SAS
+# SPDX-FileContributor: Nicolas Désilles
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+
+Checks: >
+  -*,
+  bugprone-*,
+  cppcoreguidelines-*,
+  readability-identifier-naming
+WarningsAsErrors: '*'
+CheckOptions:
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.EnumCase: CamelCase
+  readability-identifier-naming.TypeAliasCase: CamelCase
+  readability-identifier-naming.NamespaceCase: lower_case
+  readability-identifier-naming.FunctionCase: lower_case
+  readability-identifier-naming.VariableCase: lower_case
+  readability-identifier-naming.ParameterCase: lower_case
+  readability-identifier-naming.MemberCase: lower_case
