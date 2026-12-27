@@ -6,6 +6,7 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include <string>
 #include <string_view>
 
 namespace stilltracking::logging {
@@ -18,6 +19,11 @@ struct Event {
   constexpr explicit Event(std::string_view event_name) : name(event_name) {}
 
   std::string_view name;
+};
+
+struct Config {
+  std::string program;
+  std::string instance;
 };
 
 class Logger {
@@ -36,5 +42,6 @@ class Logger {
 };
 
 void set_level(std::string_view module_name, Level new_level);
+void start(const Config& config);
 
 }  // namespace stilltracking::logging
