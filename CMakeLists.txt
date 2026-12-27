@@ -13,4 +13,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 enable_testing()
 
+# Turn on compiler warnings, stop the build on warnings
+add_compile_options(-Wall -Wextra -Wpedantic -Werror)
+
 add_subdirectory(core)
