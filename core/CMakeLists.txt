@@ -6,4 +6,8 @@
 add_executable(stilltracking-core src/main.cpp)
 target_link_libraries(stilltracking-core PRIVATE stilltracking-log)
 
+add_library(stilltracking-graph STATIC src/graph/message.cpp)
+target_include_directories(stilltracking-graph PUBLIC src)
+target_link_libraries(stilltracking-graph PUBLIC stilltracking-messages)
+
 add_subdirectory(tests)
