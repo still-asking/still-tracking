@@ -10,6 +10,7 @@ include(Catch)
 add_executable(stilltracking-core-tests
   graph/graph_test.cpp
   graph/inbox_test.cpp
+  graph/live_scheduler_test.cpp
   graph/replay_scheduler_test.cpp
   operators/translate_test.cpp)
 target_link_libraries(stilltracking-core-tests

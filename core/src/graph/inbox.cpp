@@ -62,9 +62,9 @@ void Inbox::close() {
   changed_.notify_one();
 }
 
-void Inbox::open() {
+bool Inbox::is_open() const {
   const std::scoped_lock lock(mutex_);
-  open_ = true;
+  return open_;
 }
 
 std::uint64_t Inbox::dropped() const {

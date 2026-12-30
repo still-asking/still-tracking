@@ -5,54 +5,17 @@
 
 #include "graph/replay_scheduler.hpp"
 
-#include <algorithm>
 #include <chrono>
-#include <exception>
-#include <format>
-#include <stilltracking/log.hpp>
-#include <utility>
+
+#include "graph/scheduling.hpp"
 
 namespace stilltracking::graph {
 
-namespace {
-
-constexpr logging::Logger logger = logging::Logger{"graph"};
-constexpr logging::Event operator_failed = logging::Event{"operator_failed"};
-constexpr logging::Event unknown_output = logging::Event{"unknown_output"};
-
-// an operator that fails must not stop the others
-template <typename Action>
-void run_safely(const std::string& id, Action action) {
-  try {
-    action();
-  } catch (const std::exception& error) {
-    logger.error(operator_failed, std::format("operator '{}' failed", id),
-                 {{"operator", id}, {"error", error.what()}});
-  }
-}
-
-}  // namespace
-
 void ReplayScheduler::send(const std::string& from, const Result& result) {
-  const auto sender = graph_.nodes().find(from);
-  if (sender == graph_.nodes().end()) {
-    return;
-  }
-
-  const auto& outputs = sender->second.description.outputs;
-  if (std::ranges::find(outputs, result.output, &Port::name) == outputs.end()) {
-    logger.error(unknown_output,
-                 std::format("operator '{}' has no output '{}'", from, result.output),
-                 {{"operator", from}, {"output", result.output}});
-    return;
-  }
-
-  for (const auto& connection : graph_.connections()) {
-    if (connection.from == from && connection.output == result.output) {
-      queue_.emplace(
-          Moment{.time = result.message->time, .kind = Kind::data},
-          Delivery{.to = connection.to, .input = connection.input, .message = result.message});
-    }
+  for (const auto& connection : connections_from(graph_, from, result)) {
+    queue_.emplace(
+        Moment{.time = result.message->time, .kind = Kind::data},
+        Delivery{.to = connection.to, .input = connection.input, .message = result.message});
   }
 }
 

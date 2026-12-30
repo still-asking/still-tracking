@@ -75,13 +75,12 @@ TEST_CASE("inbox never drops settings") {
   CHECK(times.front() == -1);
 }
 
-TEST_CASE("inbox keeps its items while it is closed") {
+TEST_CASE("inbox gives nothing once it is closed") {
   graph::Inbox inbox;
   inbox.push(message_at(1));
   inbox.close();
   CHECK(pop_all(inbox).empty());
-  inbox.open();
-  CHECK(pop_all(inbox) == std::vector<std::int64_t>{1});
+  CHECK_FALSE(inbox.pop(std::nullopt).has_value());
 }
 
 TEST_CASE("inbox wakes a thread that waits") {

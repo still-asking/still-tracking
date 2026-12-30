@@ -33,7 +33,8 @@ struct Refusal {
 
 struct Node {
   OperatorDescription description;
-  std::unique_ptr<Operator> instance;
+  // shared with the scheduler that runs it
+  std::shared_ptr<Operator> instance;
 };
 
 class Graph {

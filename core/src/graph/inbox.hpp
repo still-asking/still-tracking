@@ -44,9 +44,9 @@ class Inbox {
   void push(InboxItem item);
   // waits for an item. returns nothing once the deadline has passed or the inbox is closed
   std::optional<InboxItem> pop(std::optional<std::chrono::steady_clock::time_point> deadline);
-  // a closed inbox still accepts items, and keeps them until it opens again
+  // for an operator that stops: from now on, pop returns nothing
   void close();
-  void open();
+  bool is_open() const;
   std::uint64_t dropped() const;
 };
 
