@@ -12,7 +12,8 @@ add_library(stilltracking-graph STATIC
   src/graph/live_scheduler.cpp
   src/graph/message.cpp
   src/graph/replay_scheduler.cpp
-  src/graph/scheduling.cpp)
+  src/graph/scheduling.cpp
+  src/graph/setting.cpp)
 target_include_directories(stilltracking-graph PUBLIC src)
 target_link_libraries(stilltracking-graph PUBLIC stilltracking-messages PRIVATE stilltracking-log)
 
@@ -23,8 +24,10 @@ target_link_libraries(stilltracking-operators PUBLIC stilltracking-graph)
 
 find_package(nlohmann_json CONFIG REQUIRED)
 
-add_library(stilltracking-project STATIC src/project/project_json.cpp)
+add_library(stilltracking-project STATIC
+  src/project/build.cpp
+  src/project/project_json.cpp)
 target_link_libraries(stilltracking-project
-  PUBLIC stilltracking-graph PRIVATE nlohmann_json::nlohmann_json)
+  PUBLIC stilltracking-graph PRIVATE stilltracking-operators nlohmann_json::nlohmann_json)
 
 add_subdirectory(tests)

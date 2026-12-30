@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "graph/operator.hpp"
+#include "graph/refusal.hpp"
 
 namespace stilltracking::graph {
 
@@ -23,12 +24,6 @@ struct Connection {
   std::string input;
 
   bool operator==(const Connection&) const = default;
-};
-
-struct Refusal {
-  std::string code;
-  std::string message;
-  std::string field;
 };
 
 struct Node {

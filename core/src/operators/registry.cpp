@@ -21,16 +21,6 @@ RegisteredOperator entry() {
           .create = []() -> std::shared_ptr<graph::Operator> { return std::make_shared<T>(); }};
 }
 
-graph::Settings default_settings(const graph::OperatorDescription& description) {
-  graph::Settings settings;
-  for (const auto& setting : description.settings) {
-    if (setting.default_value) {
-      settings.emplace(setting.name, *setting.default_value);
-    }
-  }
-  return settings;
-}
-
 }  // namespace
 
 const std::vector<RegisteredOperator>& registry() {
@@ -49,7 +39,7 @@ std::optional<graph::Node> create(const std::string& type) {
   }
 
   auto instance = found->create();
-  instance->on_settings(default_settings(found->description));
+  instance->on_settings(graph::default_settings(found->description.settings));
   return graph::Node{.description = found->description, .instance = std::move(instance)};
 }
 

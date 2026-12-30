@@ -262,7 +262,7 @@ Project read_project(const Field& field) {
     throw ReadError(
         {.code = "unsupported_format",
          .message = std::format(
-             "the file project has format '{}', but this StillTracking version reads format '{}'",
+             "the project file has format '{}', but this StillTracking version reads format '{}'",
              version, supported_format),
          .field = format.path});
   }
