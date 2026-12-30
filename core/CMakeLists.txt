@@ -8,6 +8,7 @@ target_link_libraries(stilltracking-core PRIVATE stilltracking-log)
 
 add_library(stilltracking-graph STATIC
   src/graph/graph.cpp
+  src/graph/inbox.cpp
   src/graph/message.cpp
   src/graph/replay_scheduler.cpp)
 target_include_directories(stilltracking-graph PUBLIC src)
