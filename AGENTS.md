@@ -67,6 +67,9 @@ TODO: build, test, lint and format commands.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/).
 - AI use is disclosed with commit trailers, as described in rule 7.
 - Markdown is formatted with Prettier.
+- In logs and error messages, put identifiers, names and other values in single
+  quotes, and build the text with `std::format`:
+  `std::format("operator '{}' already exists", id)`.
 
 ## Keeping this file current
 

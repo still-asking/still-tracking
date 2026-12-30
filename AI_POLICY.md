@@ -85,6 +85,7 @@ AI can only write what follows from a decision I have already made.**
 - Bug fixes. AI can help me diagnose but I write the fix.
 - Deciding what is tested and what the expected results are (in the context of writing automated tests)
 - Final review of every change. No AI approves anything automatically.
+- When time is short, I can ask Claude to write a small piece of core logic or an interface from a design I have decided. I review every line, and the commit carries Generated-by
 
 ### What I can delegate to AI
 
