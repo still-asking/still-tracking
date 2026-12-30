@@ -13,7 +13,8 @@ add_executable(stilltracking-core-tests
   graph/live_scheduler_test.cpp
   graph/replay_scheduler_test.cpp
   operators/registry_test.cpp
-  operators/translate_test.cpp)
+  operators/translate_test.cpp
+  project/project_json_test.cpp)
 target_link_libraries(stilltracking-core-tests
-  PRIVATE Catch2::Catch2WithMain stilltracking-operators)
+  PRIVATE Catch2::Catch2WithMain stilltracking-operators stilltracking-project)
 catch_discover_tests(stilltracking-core-tests)

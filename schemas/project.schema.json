@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StillTracking project",
+  "description": "The whole setup of an installation, with no secret. Unknown keys are ignored, and lost when the core saves the file.",
+  "type": "object",
+  "required": [
+    "format",
+    "revision",
+    "id",
+    "name"
+  ],
+  "properties": {
+    "format": {
+      "description": "Version of this file layout",
+      "const": 1
+    },
+    "revision": {
+      "description": "Increases by one with each command",
+      "type": "integer",
+      "minimum": 0
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "$ref": "#/$defs/name"
+    },
+    "comment": {
+      "$ref": "#/$defs/comment"
+    },
+    "spaces": {
+      "description": "Each space is a complete graph by itself",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/space"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "description": "Unique everywhere, and never changes",
+      "type": "string"
+    },
+    "name": {
+      "description": "The name people see",
+      "type": "string"
+    },
+    "comment": {
+      "description": "Free text, kept by the core",
+      "type": "string"
+    },
+    "settings": {
+      "description": "The value of each setting, by name",
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "boolean",
+          "string"
+        ]
+      }
+    },
+    "space": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "regions": {
+          "description": "Places where results matter, such as a wall or a floor",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/region"
+          }
+        },
+        "sources": {
+          "description": "What produces the data",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "operators": {
+          "description": "The steps of the graph, outputs included",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/operator"
+          }
+        },
+        "connections": {
+          "description": "What goes from one step to the next",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/connection"
+          }
+        }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "comment": {
+          "$ref": "#/$defs/comment"
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "model"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "type": {
+          "description": "The type of data it produces",
+          "enum": [
+            "detections",
+            "targets"
+          ]
+        },
+        "model": {
+          "type": "object",
+          "description": "The model of device it needs, known even with no device linked",
+          "required": [
+            "program",
+            "key"
+          ],
+          "properties": {
+            "program": {
+              "description": "The driver, such as driver-sim",
+              "type": "string"
+            },
+            "key": {
+              "description": "The model in the description file of the driver",
+              "type": "string"
+            }
+          }
+        },
+        "pose": {
+          "type": "object",
+          "description": "Where the source is in the space. Absent until it is placed",
+          "required": [
+            "position",
+            "rotation"
+          ],
+          "properties": {
+            "position": {
+              "description": "x, y and z, in metres",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation": {
+              "description": "Quaternion x, y, z, w",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          }
+        },
+        "device": {
+          "type": "object",
+          "description": "The physical device linked to the source. Absent until one is linked",
+          "required": [
+            "program",
+            "key",
+            "stream"
+          ],
+          "properties": {
+            "program": {
+              "description": "The driver of the device",
+              "type": "string"
+            },
+            "key": {
+              "description": "The device, in practice its serial number",
+              "type": "string"
+            },
+            "stream": {
+              "description": "The stream of the device",
+              "type": "string"
+            }
+          }
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "type": {
+          "description": "The type of operator, such as translate",
+          "type": "string"
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "description": "The id of a source or an operator",
+          "type": "string"
+        },
+        "output": {
+          "description": "Only when it has several outputs",
+          "type": "string"
+        },
+        "to": {
+          "description": "The id of an operator",
+          "type": "string"
+        },
+        "input": {
+          "description": "Only when it has several inputs",
+          "type": "string"
+        },
+        "comment": {
+          "$ref": "#/$defs/comment"
+        }
+      }
+    }
+  }
+}

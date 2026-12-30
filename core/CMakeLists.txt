@@ -21,4 +21,10 @@ add_library(stilltracking-operators STATIC
   src/operators/translate.cpp)
 target_link_libraries(stilltracking-operators PUBLIC stilltracking-graph)
 
+find_package(nlohmann_json CONFIG REQUIRED)
+
+add_library(stilltracking-project STATIC src/project/project_json.cpp)
+target_link_libraries(stilltracking-project
+  PUBLIC stilltracking-graph PRIVATE nlohmann_json::nlohmann_json)
+
 add_subdirectory(tests)
