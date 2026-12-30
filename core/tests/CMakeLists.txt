@@ -7,6 +7,13 @@ find_package(Catch2 3 CONFIG REQUIRED)
 
 include(Catch)
 
-add_executable(stilltracking-core-tests smoke_test.cpp)
-target_link_libraries(stilltracking-core-tests PRIVATE Catch2::Catch2WithMain)
+add_executable(stilltracking-core-tests
+  graph/graph_test.cpp
+  graph/inbox_test.cpp
+  graph/live_scheduler_test.cpp
+  graph/replay_scheduler_test.cpp
+  operators/registry_test.cpp
+  operators/translate_test.cpp)
+target_link_libraries(stilltracking-core-tests
+  PRIVATE Catch2::Catch2WithMain stilltracking-operators)
 catch_discover_tests(stilltracking-core-tests)

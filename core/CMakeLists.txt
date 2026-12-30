@@ -6,4 +6,19 @@
 add_executable(stilltracking-core src/main.cpp)
 target_link_libraries(stilltracking-core PRIVATE stilltracking-log)
 
+add_library(stilltracking-graph STATIC
+  src/graph/graph.cpp
+  src/graph/inbox.cpp
+  src/graph/live_scheduler.cpp
+  src/graph/message.cpp
+  src/graph/replay_scheduler.cpp
+  src/graph/scheduling.cpp)
+target_include_directories(stilltracking-graph PUBLIC src)
+target_link_libraries(stilltracking-graph PUBLIC stilltracking-messages PRIVATE stilltracking-log)
+
+add_library(stilltracking-operators STATIC
+  src/operators/registry.cpp
+  src/operators/translate.cpp)
+target_link_libraries(stilltracking-operators PUBLIC stilltracking-graph)
+
 add_subdirectory(tests)
