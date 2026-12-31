@@ -44,6 +44,16 @@ struct ChangeModel {
   DeviceModel model;
 };
 
+// the device must be connected. replaces the link that the source already has
+struct LinkDevice {
+  std::string id;
+  DeviceLink device;
+};
+
+struct UnlinkDevice {
+  std::string id;
+};
+
 // a node is an operator or a source, like in the graph
 struct RenameNode {
   std::string id;
@@ -77,9 +87,9 @@ struct RenameProject {
   std::string name;
 };
 
-using Change =
-    std::variant<AddOperator, AddSource, PlaceSource, ChangeModel, RenameNode, RemoveNode, MoveNode,
-                 Connect, Disconnect, ChangeSettings, RenameProject>;
+using Change = std::variant<AddOperator, AddSource, PlaceSource, ChangeModel, LinkDevice,
+                            UnlinkDevice, RenameNode, RemoveNode, MoveNode, Connect, Disconnect,
+                            ChangeSettings, RenameProject>;
 
 struct Command {
   std::uint64_t revision = 0;  // the one it was based on

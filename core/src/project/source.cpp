@@ -52,6 +52,14 @@ std::optional<graph::Refusal> check_source(const Source& source, const Drivers& 
         .message = std::format("model '{}' has no stream of type '{}'", source.model.key, type),
         .field = "type"};
   }
+  if (source.device && std::ranges::none_of(model->streams, [&](const auto& stream) {
+        return stream.key == source.device->stream && stream.type == type;
+      })) {
+    return graph::Refusal{.code = "unknown_stream",
+                          .message = std::format("model '{}' has no stream '{}' of type '{}'",
+                                                 source.model.key, source.device->stream, type),
+                          .field = "device/stream"};
+  }
   if (auto refusal = graph::check_settings(model->settings, source.settings)) {
     refusal->field = "settings/" + refusal->field;
     return refusal;
@@ -59,11 +67,33 @@ std::optional<graph::Refusal> check_source(const Source& source, const Drivers& 
   return source.pose ? check_pose(*source.pose) : std::nullopt;
 }
 
+std::optional<graph::Refusal> check_stream_is_free(const Source& source, const Project& project) {
+  if (!source.device) {
+    return std::nullopt;
+  }
+  for (const auto& space : project.spaces) {
+    for (const auto& other : space.sources) {
+      if (other.id != source.id && other.device == source.device) {
+        return graph::Refusal{
+            .code = "stream_already_used",
+            .message = std::format("stream '{}' of device '{}' already feeds source '{}'",
+                                   source.device->stream, source.device->key, other.id),
+            .field = "device/stream"};
+      }
+    }
+  }
+  return std::nullopt;
+}
+
 std::optional<graph::Refusal> check_sources(const Project& project, const Drivers& drivers) {
   for (std::size_t i = 0; i < project.spaces.size(); ++i) {
     const auto& sources = project.spaces.at(i).sources;
     for (std::size_t j = 0; j < sources.size(); ++j) {
-      if (auto refusal = check_source(sources.at(j), drivers)) {
+      auto refusal = check_source(sources.at(j), drivers);
+      if (!refusal) {
+        refusal = check_stream_is_free(sources.at(j), project);
+      }
+      if (refusal) {
         refusal->field = std::format("/spaces/{}/sources/{}/{}", i, j, refusal->field);
         return refusal;
       }

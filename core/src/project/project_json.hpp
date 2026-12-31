@@ -27,6 +27,7 @@ using json::Json;
 std::string_view data_type_name(graph::DataType type);
 
 Json write_pose(const Pose& pose);
+Json write_device(const DeviceLink& device);
 Json write_source(const Source& source);
 Json write_operator(const Operator& op);
 Json write_connection(const Connection& connection);

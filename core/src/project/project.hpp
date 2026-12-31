@@ -45,6 +45,8 @@ struct DeviceLink {
   std::string program;
   std::string key;
   std::string stream;
+
+  bool operator==(const DeviceLink&) const = default;
 };
 
 struct Source {

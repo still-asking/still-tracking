@@ -232,6 +232,10 @@ Json write_pose(const Pose& pose) {
           {"rotation", numbers_to_json(pose.rotation)}};
 }
 
+Json write_device(const DeviceLink& device) {
+  return {{"program", device.program}, {"key", device.key}, {"stream", device.stream}};
+}
+
 Json write_source(const Source& source) {
   Json json = {{"id", source.id}, {"name", source.name}};
   add_text_if_any(json, "comment", source.comment);
@@ -242,9 +246,7 @@ Json write_source(const Source& source) {
     json["pose"] = write_pose(*source.pose);
   }
   if (source.device) {
-    json["device"] = {{"program", source.device->program},
-                      {"key", source.device->key},
-                      {"stream", source.device->stream}};
+    json["device"] = write_device(*source.device);
   }
   add_settings_if_any(json, source.settings);
   return json;

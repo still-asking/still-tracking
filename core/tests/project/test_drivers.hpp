@@ -7,10 +7,10 @@
 
 #include <stilltracking/driver_description.hpp>
 
-#include "graph/setting.hpp"
 #include "project/source.hpp"
 
-// one driver with three models. the first two send detections, and the last one sends targets
+// one driver with four models. the first two send detections, then one sends targets, and the last
+// one sends both
 inline stilltracking::project::Drivers test_drivers() {
   using stilltracking::graph::SettingType;
   const stilltracking::driver::ModelDescription detector{
@@ -35,8 +35,14 @@ inline stilltracking::project::Drivers test_drivers() {
       .requirements = {},
       .streams = {{.key = "targets", .type = "targets", .level = "targets"}},
       .settings = {}};
+  const stilltracking::driver::ModelDescription both{
+      .key = "sim-both",
+      .name = "Simulated detector and tracker",
+      .requirements = {},
+      .streams = {detector.streams.front(), tracker.streams.front()},
+      .settings = {}};
   return {{"driver-sim",
            {.program = "driver-sim",
             .name = "Simulated driver",
-            .models = {detector, slow_detector, tracker}}}};
+            .models = {detector, slow_detector, tracker, both}}}};
 }

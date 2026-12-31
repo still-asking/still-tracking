@@ -10,6 +10,7 @@
 #include <string>
 #include <variant>
 
+#include "devices/connected_devices.hpp"
 #include "graph/refusal.hpp"
 #include "project/command.hpp"
 #include "project/project_json.hpp"
@@ -46,7 +47,8 @@ TEST_CASE("open with a file that cannot be used refuses every command and keeps 
   const auto path = folder.file("project.json");
   write_text(path, text);
 
-  project::RunningProject running(project::open_project(path, test_drivers()));
+  const stilltracking::devices::ConnectedDevices connected{test_drivers()};
+  project::RunningProject running(project::open_project(path, test_drivers()), connected);
   const auto result =
       running.execute({.revision = 0, .change = project::RenameProject{.name = "Renamed"}}, "test");
 
@@ -83,4 +85,30 @@ TEST_CASE("open refuses a source that does not fit its driver and says where") {
   const auto problem = opened.problem.value_or(graph::Refusal{});
   CHECK(problem.code == code);
   CHECK(problem.field == field);
+}
+
+TEST_CASE("open refuses two sources on the same stream and says where") {
+  const std::string source = R"("name": "Source", "type": "detections",
+    "canvas": { "x": 0, "y": 0 },
+    "model": { "program": "driver-sim", "key": "sim-detector" },
+    "device": { "program": "driver-sim", "key": "SIM-0001", "stream": "detections" })";
+  const TestFolder folder;
+  const auto path = folder.file("project.json");
+  // in two spaces, because the rule is for the whole project
+  write_text(path, R"({
+    "format": 1, "revision": 0, "id": "project", "name": "Test project",
+    "spaces": [
+      { "id": "space-1", "name": "Space 1", "sources": [{ "id": "source-1", )" +
+                       source + R"( }] },
+      { "id": "space-2", "name": "Space 2", "sources": [{ "id": "source-2", )" +
+                       source + R"( }] }
+    ]
+  })");
+
+  const auto opened = project::open_project(path, test_drivers());
+
+  const auto problem = opened.problem.value_or(graph::Refusal{});
+  CHECK(problem.code == "stream_already_used");
+  CHECK(problem.field == "/spaces/0/sources/0/device/stream");
+  CHECK(problem.message.find("source-2") != std::string::npos);
 }

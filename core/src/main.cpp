@@ -73,8 +73,9 @@ int main(int argc, char** argv) {
     }
 
     const auto drivers = driver::load_descriptions(configuration.drivers);
-    const project::RunningProject running(project::open_project(configuration.project, drivers));
     devices::ConnectedDevices connected_devices(drivers);
+    const project::RunningProject running(project::open_project(configuration.project, drivers),
+                                          connected_devices);
     devices::DriverServer driver_server(configuration.driver_address,
                                         std::get<config::DriverKey>(key), connected_devices);
     if (const auto refusal = driver_server.start()) {

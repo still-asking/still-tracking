@@ -14,6 +14,7 @@
 #include <future>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <stilltracking/driver_messages.hpp>
 #include <stilltracking/log.hpp>
 #include <string>
 #include <string_view>
@@ -22,6 +23,7 @@
 #include <variant>
 #include <vector>
 
+#include "devices/connected_devices.hpp"
 #include "graph/graph.hpp"
 #include "graph/message.hpp"
 #include "graph/operator.hpp"
@@ -29,13 +31,14 @@
 #include "graph/setting.hpp"
 #include "project/build.hpp"
 #include "project/command.hpp"
-#include "project/open.hpp"
 #include "project/project.hpp"
 #include "project/project_json.hpp"
 #include "stilltracking/messages.hpp"
 #include "test_drivers.hpp"
 #include "test_folder.hpp"
 
+namespace devices = stilltracking::devices;
+namespace driver = stilltracking::driver;
 namespace graph = stilltracking::graph;
 namespace logging = stilltracking::logging;
 namespace messages = stilltracking::messages;
@@ -77,18 +80,43 @@ constexpr project::CanvasPosition canvas{.x = 320, .y = 140};
 // half a turn around the vertical axis
 constexpr project::Pose pose{.position = {1, 2, 3}, .rotation = {0, 0, 1, 0}};
 
+project::DeviceLink link_to(const std::string& device) {
+  return {.program = "driver-sim", .key = device, .stream = "detections"};
+}
+
 // a running project, and what the commands of a test need to read
 struct Fixture {
   TestFolder folder;
   std::filesystem::path path = folder.file("project.json");
   std::vector<std::uint64_t> notified;
   project::DeviceModel detector{.program = "driver-sim", .key = "sim-detector"};
+  driver::ConnectRequest connect{.token = "key",
+                                 .program = "driver-sim",
+                                 .version = "0.1.0",
+                                 .devices = {{.key = "SIM-0001", .model = "sim-detector"},
+                                             {.key = "SIM-0002", .model = "sim-detector"},
+                                             {.key = "SIM-0003", .model = "slow-detector"},
+                                             {.key = "SIM-0004", .model = "sim-both"}}};
+  devices::ConnectedDevices connected{test_drivers()};
   project::RunningProject running{
       {.path = path,
        .project = test_project(),
        .graphs = graphs_of(test_project()),
        .drivers = test_drivers()},
+      connected,
       [this](const project::Project& changed) { notified.push_back(changed.revision); }};
+
+  Fixture() {
+    REQUIRE(std::holds_alternative<std::vector<driver::AcceptedDevice>>(connected.add(connect)));
+  }
+
+  std::string add_source(const std::string& model) {
+    return accepted(project::AddSource{.space = "space",
+                                       .name = "Added",
+                                       .model = {.program = "driver-sim", .key = model},
+                                       .canvas = canvas})
+        .created_id;
+  }
 
   project::Answer accepted(const project::Change& change) {
     const auto result = running.execute({.revision = 0, .change = change}, "test");
@@ -200,6 +228,38 @@ TEST_CASE_METHOD(Fixture, "change model removes the device and keeps what still 
   CHECK(source.settings == graph::Settings{{"speed", 0.0}, {"rate", 0.0}, {"size", 1.0}});
 }
 
+TEST_CASE_METHOD(Fixture, "link device saves the link of a source that has none") {
+  const auto id = add_source("sim-detector");
+
+  CHECK(accepted(project::LinkDevice{.id = id, .device = link_to("SIM-0002")}).revision == 2);
+  CHECK(space().sources.back().device == link_to("SIM-0002"));
+}
+
+TEST_CASE_METHOD(Fixture, "link device replaces the device of the source") {
+  CHECK(accepted(project::LinkDevice{.id = "source", .device = link_to("SIM-0002")}).revision == 1);
+  CHECK(space().sources.at(0).device == link_to("SIM-0002"));
+
+  // the first device is free again
+  accepted(project::LinkDevice{.id = add_source("sim-detector"), .device = link_to("SIM-0001")});
+}
+
+TEST_CASE_METHOD(Fixture, "unlink device removes only the link") {
+  auto expected = space().sources.at(0);
+  expected.device.reset();
+
+  CHECK(accepted(project::UnlinkDevice{.id = "source"}).revision == 1);
+  CHECK(project::write_source(space().sources.at(0)) == project::write_source(expected));
+  CHECK(space().connections.size() == 1);
+}
+
+TEST_CASE_METHOD(Fixture, "link stays when the driver disconnects") {
+  accepted(project::LinkDevice{.id = "source", .device = link_to("SIM-0002")});
+
+  connected.remove(connect);
+
+  CHECK(space().sources.at(0).device == link_to("SIM-0002"));
+}
+
 TEST_CASE_METHOD(Fixture, "rename node changes the name of an operator or a source") {
   CHECK(accepted(project::RenameNode{.id = "first", .name = "Renamed"}).revision == 1);
   CHECK(accepted(project::RenameNode{.id = "source", .name = "Renamed too"}).revision == 2);
@@ -273,9 +333,10 @@ TEST_CASE("changed setting is used for the next detection") {
                   .instance = std::make_shared<Receiver>(std::move(x))});
   graph.connect({.from = "first", .output = "detections", .to = "receiver", .input = "in"});
   const TestFolder folder;
-  project::RunningProject running({.path = folder.file("project.json"),
-                                   .project = test_project(),
-                                   .graphs = std::move(graphs)});
+  const devices::ConnectedDevices connected{test_drivers()};
+  project::RunningProject running(
+      {.path = folder.file("project.json"), .project = test_project(), .graphs = std::move(graphs)},
+      connected);
 
   const auto result = running.execute(
       {.revision = 0, .change = project::ChangeSettings{.id = "first", .settings = {{"x", 1.0}}}},
@@ -348,6 +409,30 @@ TEST_CASE_METHOD(Fixture, "refused command on a source gives the reason and chan
 
   CHECK(project::write(running.project()) == before);
   CHECK(notified.empty());
+}
+
+TEST_CASE_METHOD(Fixture, "refused link gives the reason and changes nothing") {
+  const auto detector_id = add_source("sim-detector");
+  const auto both_id = add_source("sim-both");
+  const std::string before = project::write(running.project());
+
+  CHECK(refused(project::LinkDevice{.id = detector_id, .device = link_to("unknown")}) ==
+        "device_not_connected device/key");
+  CHECK(refused(project::LinkDevice{.id = detector_id, .device = link_to("SIM-0003")}) ==
+        "other_model device/key");
+  auto device = link_to("SIM-0004");
+  device.stream = "unknown";
+  CHECK(refused(project::LinkDevice{.id = both_id, .device = device}) ==
+        "unknown_stream device/stream");
+  // this stream exists, but the source receives detections
+  device.stream = "targets";
+  CHECK(refused(project::LinkDevice{.id = both_id, .device = device}) ==
+        "unknown_stream device/stream");
+  CHECK(refused(project::LinkDevice{.id = detector_id, .device = link_to("SIM-0001")}) ==
+        "stream_already_used device/stream");
+  CHECK(refused(project::UnlinkDevice{.id = detector_id}) == "no_device id");
+
+  CHECK(project::write(running.project()) == before);
 }
 
 TEST_CASE_METHOD(Fixture, "command saves the project and notifies its new revision") {

@@ -61,11 +61,14 @@ graph::Refusal unknown_space(const std::string& id) {
 
 }  // namespace
 
-RunningProject::RunningProject(OpenedProject opened, std::function<void(const Project&)> on_change)
+RunningProject::RunningProject(OpenedProject opened,
+                               const devices::ConnectedDevices& connected_devices,
+                               std::function<void(const Project&)> on_change)
     : path_(std::move(opened.path)),
       problem_(std::move(opened.problem)),
       on_change_(std::move(on_change)),
       drivers_(std::move(opened.drivers)),
+      connected_devices_(connected_devices),
       project_(std::move(opened.project)) {
   for (auto& [space, built] : opened.graphs) {
     schedulers_[space].edit([&](graph::Graph& graph) { graph = std::move(built); });
@@ -264,6 +267,64 @@ RunningProject::ApplyResult RunningProject::apply(const ChangeModel& change) {
                          {"source", source.id},
                          {"previous", write_source(previous)},
                          {"value", write_source(source)}}};
+}
+
+RunningProject::ApplyResult RunningProject::apply(const LinkDevice& change) {
+  auto found = find_source(change.id);
+  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
+    return std::move(*refusal);
+  }
+  auto& source = *std::get<Source*>(found);
+
+  const auto connected = connected_devices_.list();
+  const auto device = std::ranges::find_if(connected, [&](const auto& candidate) {
+    return candidate.program == change.device.program && candidate.key == change.device.key;
+  });
+  if (device == connected.end()) {
+    return graph::Refusal{.code = "device_not_connected",
+                          .message = std::format("device '{}' is not connected", change.device.key),
+                          .field = "device/key"};
+  }
+  if (device->program != source.model.program || device->model != source.model.key) {
+    return graph::Refusal{
+        .code = "other_model",
+        .message = std::format("device '{}' is a '{}', and the source needs a '{}'", device->key,
+                               device->model, source.model.key),
+        .field = "device/key"};
+  }
+
+  Source changed = source;
+  changed.device = change.device;
+  if (auto refusal = check_source(changed, drivers_)) {
+    return *std::move(refusal);
+  }
+  if (auto refusal = check_stream_is_free(changed, project_)) {
+    return *std::move(refusal);
+  }
+
+  const auto previous = std::exchange(source.device, change.device);
+  return Applied{.log = {{"change", "link_device"},
+                         {"source", source.id},
+                         {"previous", previous ? write_device(*previous) : Json()},
+                         {"value", write_device(change.device)}}};
+}
+
+RunningProject::ApplyResult RunningProject::apply(const UnlinkDevice& change) {
+  auto found = find_source(change.id);
+  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
+    return std::move(*refusal);
+  }
+  auto& source = *std::get<Source*>(found);
+  if (!source.device) {
+    return graph::Refusal{.code = "no_device",
+                          .message = std::format("source '{}' has no device", source.id),
+                          .field = "id"};
+  }
+
+  const Json previous = write_device(*source.device);
+  source.device.reset();
+  return Applied{
+      .log = {{"change", "unlink_device"}, {"source", source.id}, {"previous", previous}}};
 }
 
 RunningProject::ApplyResult RunningProject::apply(const RenameNode& change) {

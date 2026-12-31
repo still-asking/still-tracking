@@ -15,6 +15,7 @@
 #include <variant>
 #include <vector>
 
+#include "devices/connected_devices.hpp"
 #include "graph/live_scheduler.hpp"
 #include "graph/operator.hpp"
 #include "graph/refusal.hpp"
@@ -49,6 +50,7 @@ class RunningProject {
   std::optional<graph::Refusal> problem_;
   std::function<void(const Project&)> on_change_;
   Drivers drivers_;
+  const devices::ConnectedDevices& connected_devices_;
   Project project_;
   // one per space. this list never changes, so it is read without the mutex
   std::map<std::string, graph::LiveScheduler> schedulers_;
@@ -65,6 +67,8 @@ class RunningProject {
   ApplyResult apply(const AddSource& change);
   ApplyResult apply(const PlaceSource& change);
   ApplyResult apply(const ChangeModel& change);
+  ApplyResult apply(const LinkDevice& change);
+  ApplyResult apply(const UnlinkDevice& change);
   ApplyResult apply(const RenameNode& change);
   ApplyResult apply(const RemoveNode& change);
   ApplyResult apply(const MoveNode& change);
@@ -74,8 +78,10 @@ class RunningProject {
   ApplyResult apply(const RenameProject& change);
 
  public:
+  // connected_devices must live longer than this object.
   // on_change receives each new revision, in order. it must not call this object
-  explicit RunningProject(OpenedProject opened, std::function<void(const Project&)> on_change = {});
+  RunningProject(OpenedProject opened, const devices::ConnectedDevices& connected_devices,
+                 std::function<void(const Project&)> on_change = {});
 
   // session is who sends the command
   std::variant<Answer, graph::Refusal> execute(const Command& command, const std::string& session);
