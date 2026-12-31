@@ -11,10 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  checks:
+  style:
     runs-on: ubuntu-26.04
-    env:
-      VCPKG_ROOT: /usr/local/share/vcpkg
     steps:
       - uses: actions/checkout@v7
 
@@ -24,13 +22,40 @@ jobs:
       - name: Formatting check
         run: git ls-files '*.cpp' '*.hpp' | xargs clang-format --dry-run --Werror
 
-      - name: Build and test with all presets
-        run: |
-            for preset in debug release asan tsan; do
-              cmake --preset $preset
-              cmake --build --preset $preset
-              ctest --preset $preset
-            done
+  # one machine for each preset, all at the same time
+  build:
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release, asan, tsan]
+    env:
+      VCPKG_ROOT: /usr/local/share/vcpkg
+    steps:
+      - uses: actions/checkout@v7
 
+      # a new image can have a new compiler, and the libraries are then built again
+      - name: Read the version of the image
+        id: image
+        run: echo "version=$ImageVersion" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the built libraries
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-${{ steps.image.outputs.version }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'vcpkg-ports/**') }}
+          restore-keys: vcpkg-
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+      # version 22 skips the headers of the libraries, which makes it several times faster
       - name: clang-tidy check
-        run: git ls-files '*.cpp' | xargs clang-tidy -p build/debug
+        if: matrix.preset == 'debug'
+        run: git ls-files '*.cpp' | xargs -P "$(nproc)" -n 1 clang-tidy-22 --quiet -p build/debug
