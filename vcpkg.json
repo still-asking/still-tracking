@@ -3,6 +3,7 @@
     "catch2",
     "nlohmann-json",
     "spdlog",
-    "flatbuffers"
+    "flatbuffers",
+    "nanoid-cpp"
   ]
 }
