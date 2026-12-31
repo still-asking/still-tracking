@@ -7,7 +7,7 @@ find_package(Catch2 3 CONFIG REQUIRED)
 
 include(Catch)
 
-add_executable(stilltracking-driver-tests driver_description_test.cpp)
+add_executable(stilltracking-driver-tests driver_description_test.cpp driver_messages_test.cpp)
 target_link_libraries(stilltracking-driver-tests PRIVATE Catch2::Catch2WithMain stilltracking-driver)
 # one test reads the real description files
 target_compile_definitions(stilltracking-driver-tests
