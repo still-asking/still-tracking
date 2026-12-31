@@ -1,0 +1,62 @@
+// SPDX-FileCopyrightText: 2026 Still Asking SAS
+// SPDX-FileContributor: Nicolas Désilles
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <variant>
+
+#include "graph/setting.hpp"
+#include "project/project.hpp"
+
+namespace stilltracking::project {
+
+struct AddOperator {
+  std::string space;
+  std::string type;
+  std::string name;
+};
+
+struct RenameOperator {
+  std::string id;
+  std::string name;
+};
+
+struct RemoveOperator {
+  std::string id;
+};
+
+struct Connect {
+  Connection connection;
+};
+
+struct Disconnect {
+  Connection connection;
+};
+
+struct ChangeSettings {
+  std::string id;
+  graph::Settings settings;  // only the values that change
+};
+
+struct RenameProject {
+  std::string name;
+};
+
+using Change = std::variant<AddOperator, RenameOperator, RemoveOperator, Connect, Disconnect,
+                            ChangeSettings, RenameProject>;
+
+struct Command {
+  std::uint64_t revision = 0;  // the one it was based on
+  Change change;
+};
+
+struct Answer {
+  std::uint64_t revision = 0;
+  std::string created_id = {};
+};
+
+}  // namespace stilltracking::project

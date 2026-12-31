@@ -69,22 +69,11 @@ std::optional<graph::Refusal> add_source(graph::Graph& graph, const Source& sour
 }
 
 std::optional<graph::Refusal> add_operator(graph::Graph& graph, const Operator& op) {
-  auto node = operators::create(op.type);
-  if (!node) {
-    return graph::Refusal{.code = "unknown_operator_type",
-                          .message = std::format("operator type '{}' does not exist", op.type),
-                          .field = "type"};
+  auto result = create_node(op);
+  if (auto* refusal = std::get_if<graph::Refusal>(&result)) {
+    return std::move(*refusal);
   }
-  if (auto refusal = graph::check_settings(node->description.settings, op.settings)) {
-    refusal->field = "settings/" + refusal->field;
-    return refusal;
-  }
-
-  graph::Settings settings = op.settings;
-  // merge only adds the settings that are missing
-  settings.merge(graph::default_settings(node->description.settings));
-  node->instance->on_settings(settings);
-  return graph.add(op.id, *std::move(node));
+  return graph.add(op.id, std::get<graph::Node>(std::move(result)));
 }
 
 // side is "output" or "input"
@@ -145,7 +134,27 @@ std::variant<graph::Graph, graph::Refusal> build_graph(const Space& space,
 
 }  // namespace
 
-std::optional<graph::Refusal> connect(graph::Graph& graph, const Connection& connection) {
+std::variant<graph::Node, graph::Refusal> create_node(const Operator& op) {
+  auto node = operators::create(op.type);
+  if (!node) {
+    return graph::Refusal{.code = "unknown_operator_type",
+                          .message = std::format("operator type '{}' does not exist", op.type),
+                          .field = "type"};
+  }
+  if (auto refusal = graph::check_settings(node->description.settings, op.settings)) {
+    refusal->field = "settings/" + refusal->field;
+    return *std::move(refusal);
+  }
+
+  graph::Settings settings = op.settings;
+  // merge only adds the settings that are missing
+  settings.merge(graph::default_settings(node->description.settings));
+  node->instance->on_settings(settings);
+  return *std::move(node);
+}
+
+std::variant<graph::Connection, graph::Refusal> fill_ports(const graph::Graph& graph,
+                                                           const Connection& connection) {
   graph::Connection complete{.from = connection.from,
                              .output = connection.output,
                              .to = connection.to,
@@ -157,14 +166,22 @@ std::optional<graph::Refusal> connect(graph::Graph& graph, const Connection& con
   if (from != graph.nodes().end() && to != graph.nodes().end()) {
     if (auto refusal =
             fill_port(complete.output, from->second.description.outputs, from->first, "output")) {
-      return refusal;
+      return *std::move(refusal);
     }
     if (auto refusal =
             fill_port(complete.input, to->second.description.inputs, to->first, "input")) {
-      return refusal;
+      return *std::move(refusal);
     }
   }
-  return graph.connect(complete);
+  return complete;
+}
+
+std::optional<graph::Refusal> connect(graph::Graph& graph, const Connection& connection) {
+  auto result = fill_ports(graph, connection);
+  if (auto* refusal = std::get_if<graph::Refusal>(&result)) {
+    return std::move(*refusal);
+  }
+  return graph.connect(std::get<graph::Connection>(result));
 }
 
 std::variant<Graphs, graph::Refusal> build_graphs(const Project& project) {

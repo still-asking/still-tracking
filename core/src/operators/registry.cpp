@@ -21,6 +21,12 @@ RegisteredOperator entry() {
           .create = []() -> std::shared_ptr<graph::Operator> { return std::make_shared<T>(); }};
 }
 
+const RegisteredOperator* find(const std::string& type) {
+  const auto found = std::ranges::find_if(
+      registry(), [&](const auto& registered) { return registered.description.type == type; });
+  return found == registry().end() ? nullptr : &*found;
+}
+
 }  // namespace
 
 const std::vector<RegisteredOperator>& registry() {
@@ -31,10 +37,14 @@ const std::vector<RegisteredOperator>& registry() {
   return operators;
 }
 
+std::vector<graph::SettingDescription> settings_of(const std::string& type) {
+  const auto* found = find(type);
+  return found == nullptr ? std::vector<graph::SettingDescription>{} : found->description.settings;
+}
+
 std::optional<graph::Node> create(const std::string& type) {
-  const auto found = std::ranges::find_if(
-      registry(), [&](const auto& registered) { return registered.description.type == type; });
-  if (found == registry().end()) {
+  const auto* found = find(type);
+  if (found == nullptr) {
     return std::nullopt;
   }
 

@@ -29,7 +29,8 @@ add_library(stilltracking-project STATIC
   src/project/build.cpp
   src/project/create.cpp
   src/project/project_file.cpp
-  src/project/project_json.cpp)
+  src/project/project_json.cpp
+  src/project/running_project.cpp)
 target_link_libraries(stilltracking-project
   PUBLIC stilltracking-graph PRIVATE stilltracking-operators nanoid::nanoid nlohmann_json::nlohmann_json)
 
