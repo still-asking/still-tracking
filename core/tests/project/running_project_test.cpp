@@ -57,6 +57,8 @@ project::Graphs graphs_of(const project::Project& to_build) {
   return std::get<project::Graphs>(project::build_graphs(to_build));
 }
 
+constexpr project::CanvasPosition canvas{.x = 320, .y = 140};
+
 // a running project, and what the commands of a test need to read
 struct Fixture {
   project::RunningProject running{test_project(), graphs_of(test_project())};
@@ -108,8 +110,8 @@ graph::Result detection_at_zero() {
 }  // namespace
 
 TEST_CASE_METHOD(Fixture, "add operator gives its identifier and saves its default settings") {
-  const auto answer =
-      accepted(project::AddOperator{.space = "space", .type = "translate", .name = "Third"});
+  const auto answer = accepted(project::AddOperator{
+      .space = "space", .type = "translate", .name = "Third", .canvas = canvas});
 
   CHECK(answer.revision == 1);
   REQUIRE(space().operators.size() == 3);
@@ -118,6 +120,7 @@ TEST_CASE_METHOD(Fixture, "add operator gives its identifier and saves its defau
   CHECK_FALSE(added.id.empty());
   CHECK(added.name == "Third");
   CHECK(added.type == "translate");
+  CHECK(added.canvas == canvas);
   CHECK(added.settings == graph::Settings{{"x", 0.0}, {"y", 0.0}, {"z", 0.0}});
 }
 
@@ -156,6 +159,15 @@ TEST_CASE_METHOD(Fixture, "rename project changes its name") {
   CHECK(running.project().name == "Renamed");
 }
 
+TEST_CASE_METHOD(Fixture, "move box changes the position of an operator or a source") {
+  CHECK(accepted(project::MoveBox{.id = "first", .canvas = canvas}).revision == 1);
+  CHECK(accepted(project::MoveBox{.id = "source", .canvas = canvas}).revision == 2);
+
+  CHECK(space().operators.at(0).canvas == canvas);
+  CHECK(space().sources.at(0).canvas == canvas);
+  CHECK(space().operators.at(1).canvas == project::CanvasPosition{});
+}
+
 TEST_CASE("changed setting is used for the next detection") {
   auto graphs = graphs_of(test_project());
   std::promise<float> x;
@@ -184,13 +196,16 @@ TEST_CASE_METHOD(Fixture, "refused command gives the reason and changes nothing"
   accepted(project::Connect{{.from = "first", .to = "second"}});
   const std::string before = project::write(running.project());
 
-  CHECK(refused(project::AddOperator{.space = "space", .type = "unknown", .name = "Third"}) ==
+  CHECK(refused(project::AddOperator{
+            .space = "space", .type = "unknown", .name = "Third", .canvas = canvas}) ==
         "unknown_operator_type type");
-  CHECK(refused(project::AddOperator{.space = "unknown", .type = "translate", .name = "Third"}) ==
+  CHECK(refused(project::AddOperator{
+            .space = "unknown", .type = "translate", .name = "Third", .canvas = canvas}) ==
         "unknown_space space");
   CHECK(refused(project::RenameOperator{.id = "unknown", .name = "Renamed"}) ==
         "unknown_operator id");
   CHECK(refused(project::RemoveOperator{.id = "unknown"}) == "unknown_operator id");
+  CHECK(refused(project::MoveBox{.id = "unknown", .canvas = canvas}) == "unknown_operator id");
   // one value is right and the other is wrong
   CHECK(refused(project::ChangeSettings{.id = "first", .settings = {{"x", 1.0}, {"y", true}}}) ==
         "wrong_type y");
@@ -210,9 +225,10 @@ TEST_CASE_METHOD(Fixture, "commands from several threads are all applied") {
   for (std::size_t i = 0; i < thread_count; ++i) {
     threads.emplace_back([&] {
       for (std::size_t j = 0; j < commands_per_thread; ++j) {
-        running.execute({.revision = 0,
-                         .change = project::AddOperator{
-                             .space = "space", .type = "translate", .name = "Added"}});
+        running.execute(
+            {.revision = 0,
+             .change = project::AddOperator{
+                 .space = "space", .type = "translate", .name = "Added", .canvas = canvas}});
       }
     });
   }

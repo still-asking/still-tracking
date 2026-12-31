@@ -200,6 +200,11 @@ Pose read_pose(const Field& field) {
               .rotation = read_numbers<4>(require(field, "rotation"))};
 }
 
+CanvasPosition read_canvas(const Field& field) {
+  return CanvasPosition{.x = read_number(require(field, "x")),
+                        .y = read_number(require(field, "y"))};
+}
+
 DeviceModel read_model(const Field& field) {
   return DeviceModel{.program = read_text(require(field, "program")),
                      .key = read_text(require(field, "key"))};
@@ -222,6 +227,7 @@ Source read_source(const Field& field) {
                 .name = read_text(require(field, "name")),
                 .comment = read_text_if_present(field, "comment"),
                 .type = read_data_type(require(field, "type")),
+                .canvas = read_canvas(require(field, "canvas")),
                 .model = read_model(require(field, "model")),
                 .pose = read_if_present(field, "pose", read_pose),
                 .device = read_if_present(field, "device", read_device),
@@ -233,6 +239,7 @@ Operator read_operator(const Field& field) {
                   .name = read_text(require(field, "name")),
                   .comment = read_text_if_present(field, "comment"),
                   .type = read_text(require(field, "type")),
+                  .canvas = read_canvas(require(field, "canvas")),
                   .settings = read_settings(field)};
 }
 
@@ -328,6 +335,10 @@ void add_settings_if_any(Json& json, const graph::Settings& settings) {
   }
 }
 
+Json canvas_to_json(const CanvasPosition& canvas) {
+  return {{"x", number_to_json(canvas.x)}, {"y", number_to_json(canvas.y)}};
+}
+
 Json write_region(const Region& region) {
   Json json = {{"id", region.id}, {"name", region.name}};
   add_text_if_any(json, "comment", region.comment);
@@ -338,6 +349,7 @@ Json write_source(const Source& source) {
   Json json = {{"id", source.id}, {"name", source.name}};
   add_text_if_any(json, "comment", source.comment);
   json["type"] = data_type_name(source.type);
+  json["canvas"] = canvas_to_json(source.canvas);
   json["model"] = {{"program", source.model.program}, {"key", source.model.key}};
   if (source.pose) {
     json["pose"] = {{"position", numbers_to_json(source.pose->position)},
@@ -356,6 +368,7 @@ Json write_operator(const Operator& op) {
   Json json = {{"id", op.id}, {"name", op.name}};
   add_text_if_any(json, "comment", op.comment);
   json["type"] = op.type;
+  json["canvas"] = canvas_to_json(op.canvas);
   add_settings_if_any(json, op.settings);
   return json;
 }

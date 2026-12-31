@@ -23,6 +23,14 @@ struct Pose {
   std::array<double, 4> rotation = {0, 0, 0, 1};  // quaternion x, y, z, w
 };
 
+// the top left corner of a box in the graph editor, in pixels at 100% zoom. y goes down
+struct CanvasPosition {
+  double x = 0;
+  double y = 0;
+
+  bool operator==(const CanvasPosition&) const = default;
+};
+
 struct Region {
   std::string id;
   std::string name;
@@ -46,6 +54,7 @@ struct Source {
   std::string name;
   std::string comment = {};
   graph::DataType type = graph::DataType::detections;
+  CanvasPosition canvas = {};
   DeviceModel model;
   std::optional<Pose> pose = {};          // empty until someone places the source
   std::optional<DeviceLink> device = {};  // empty until a device is linked
@@ -57,6 +66,7 @@ struct Operator {
   std::string name;
   std::string comment = {};
   std::string type;
+  CanvasPosition canvas = {};
   graph::Settings settings = {};
 };
 

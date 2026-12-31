@@ -18,6 +18,7 @@ struct AddOperator {
   std::string space;
   std::string type;
   std::string name;
+  CanvasPosition canvas;
 };
 
 struct RenameOperator {
@@ -46,8 +47,14 @@ struct RenameProject {
   std::string name;
 };
 
+// the box of an operator or a source
+struct MoveBox {
+  std::string id;
+  CanvasPosition canvas;
+};
+
 using Change = std::variant<AddOperator, RenameOperator, RemoveOperator, Connect, Disconnect,
-                            ChangeSettings, RenameProject>;
+                            ChangeSettings, RenameProject, MoveBox>;
 
 struct Command {
   std::uint64_t revision = 0;  // the one it was based on

@@ -49,6 +49,22 @@
       "description": "Free text, kept by the core",
       "type": "string"
     },
+    "canvas": {
+      "description": "Top left corner of the box in the graph editor, in pixels at 100% zoom. y goes down",
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      }
+    },
     "settings": {
       "description": "The value of each setting, by name",
       "type": "object",
@@ -130,6 +146,7 @@
         "id",
         "name",
         "type",
+        "canvas",
         "model"
       ],
       "properties": {
@@ -148,6 +165,9 @@
             "detections",
             "targets"
           ]
+        },
+        "canvas": {
+          "$ref": "#/$defs/canvas"
         },
         "model": {
           "type": "object",
@@ -228,7 +248,8 @@
       "required": [
         "id",
         "name",
-        "type"
+        "type",
+        "canvas"
       ],
       "properties": {
         "id": {
@@ -243,6 +264,9 @@
         "type": {
           "description": "The type of operator, such as translate",
           "type": "string"
+        },
+        "canvas": {
+          "$ref": "#/$defs/canvas"
         },
         "settings": {
           "$ref": "#/$defs/settings"

@@ -36,6 +36,7 @@ class RunningProject {
 
   std::variant<FoundOperator, graph::Refusal> find_operator(const std::string& id,
                                                             const std::string& field);
+  CanvasPosition* find_canvas(const std::string& id);
 
   // each one changes the running graph first, because it can refuse, and then the project
   Applied apply(const AddOperator& change);
@@ -45,6 +46,7 @@ class RunningProject {
   Applied apply(const Disconnect& change);
   Applied apply(const ChangeSettings& change);
   Applied apply(const RenameProject& change);
+  Applied apply(const MoveBox& change);
 
  public:
   // the graphs are the ones built from this project

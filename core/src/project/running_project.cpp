@@ -74,6 +74,20 @@ std::variant<RunningProject::FoundOperator, graph::Refusal> RunningProject::find
                         .field = field};
 }
 
+CanvasPosition* RunningProject::find_canvas(const std::string& id) {
+  for (auto& space : project_.spaces) {
+    const auto op = std::ranges::find(space.operators, id, &Operator::id);
+    if (op != space.operators.end()) {
+      return &op->canvas;
+    }
+    const auto source = std::ranges::find(space.sources, id, &Source::id);
+    if (source != space.sources.end()) {
+      return &source->canvas;
+    }
+  }
+  return nullptr;
+}
+
 RunningProject::Applied RunningProject::apply(const AddOperator& change) {
   const auto space = std::ranges::find(project_.spaces, change.space, &Space::id);
   if (space == project_.spaces.end()) {
@@ -85,6 +99,7 @@ RunningProject::Applied RunningProject::apply(const AddOperator& change) {
   const Operator op{.id = create_identifier(),
                     .name = change.name,
                     .type = change.type,
+                    .canvas = change.canvas,
                     .settings = graph::default_settings(operators::settings_of(change.type))};
   auto node = create_node(op);
   if (auto* refusal = std::get_if<graph::Refusal>(&node)) {
@@ -196,6 +211,18 @@ RunningProject::Applied RunningProject::apply(const ChangeSettings& change) {
 
 RunningProject::Applied RunningProject::apply(const RenameProject& change) {
   project_.name = change.name;
+  return {};
+}
+
+RunningProject::Applied RunningProject::apply(const MoveBox& change) {
+  auto* canvas = find_canvas(change.id);
+  if (canvas == nullptr) {
+    return graph::Refusal{
+        .code = "unknown_operator",
+        .message = std::format("operator or source '{}' could not be found", change.id),
+        .field = "id"};
+  }
+  *canvas = change.canvas;
   return {};
 }
 

@@ -41,6 +41,10 @@ constexpr std::string_view complete_project = R"({
           "id": "p4GtYn8RwKxE",
           "name": "Test target",
           "type": "detections",
+          "canvas": {
+            "x": 40,
+            "y": 120
+          },
           "model": {
             "program": "driver-sim",
             "key": "sim-targets"
@@ -74,6 +78,10 @@ constexpr std::string_view complete_project = R"({
           "name": "Move up",
           "comment": "the sensor is on a 20 cm base",
           "type": "translate",
+          "canvas": {
+            "x": 320,
+            "y": -60
+          },
           "settings": {
             "enabled": true,
             "label": "base",
@@ -108,6 +116,10 @@ constexpr std::string_view unplaced_source = R"({
           "id": "p4GtYn8RwKxE",
           "name": "Test target",
           "type": "detections",
+          "canvas": {
+            "x": 0,
+            "y": 0
+          },
           "model": {
             "program": "driver-sim",
             "key": "sim-targets"
@@ -123,6 +135,8 @@ constexpr std::string_view unplaced_source = R"({
 constexpr double height = 1.5;
 constexpr double rate = 25;
 constexpr double offset = 0.2;
+constexpr project::CanvasPosition source_canvas{.x = 40, .y = 120};
+constexpr project::CanvasPosition operator_canvas{.x = 320, .y = -60};
 
 project::Project read_valid(std::string_view text) {
   const auto result = project::read(text);
@@ -173,6 +187,7 @@ TEST_CASE("project read from its text has every value") {
   CHECK(source.id == "p4GtYn8RwKxE");
   CHECK(source.name == "Test target");
   CHECK(source.type == graph::DataType::detections);
+  CHECK(source.canvas == source_canvas);
   CHECK(source.model.program == "driver-sim");
   CHECK(source.model.key == "sim-targets");
   const auto pose = source.pose.value_or(project::Pose{});
@@ -190,6 +205,7 @@ TEST_CASE("project read from its text has every value") {
   CHECK(translate.name == "Move up");
   CHECK(translate.comment == "the sensor is on a 20 cm base");
   CHECK(translate.type == "translate");
+  CHECK(translate.canvas == operator_canvas);
   CHECK(translate.settings ==
         graph::Settings{{"enabled", true}, {"label", std::string("base")}, {"z", offset}});
 
@@ -229,6 +245,17 @@ TEST_CASE("missing field is refused with its place") {
   CHECK(refusal.code == "missing_field");
   CHECK(refusal.field == "/spaces/0/sources/0/name");
   CHECK(contains(refusal.message, refusal.field));
+}
+
+TEST_CASE("operator with no canvas position is refused") {
+  // an unknown key is ignored, so the position is missing
+  const auto refusal = read_refused(with_change(R"("type": "translate",
+          "canvas")",
+                                                R"("type": "translate",
+          "other")"));
+
+  CHECK(refusal.code == "missing_field");
+  CHECK(refusal.field == "/spaces/0/operators/0/canvas");
 }
 
 TEST_CASE("field of the wrong type is refused with its place") {
