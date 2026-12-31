@@ -5,39 +5,18 @@
 
 #pragma once
 
-#include <map>
-#include <optional>
-#include <string>
-#include <variant>
-#include <vector>
+#include <stilltracking/setting.hpp>
 
 #include "graph/refusal.hpp"
 
+// shared with the drivers, in libs/common
 namespace stilltracking::graph {
 
-enum class SettingType { number, on_off, choice, text };
-
-using SettingValue = std::variant<double, bool, std::string>;
-
-using Settings = std::map<std::string, SettingValue>;
-
-struct SettingDescription {
-  std::string name;
-  SettingType type = SettingType::number;
-  std::string unit = {};
-  std::string label = {};
-  std::string help = {};
-  std::optional<double> min = {};
-  std::optional<double> max = {};
-  std::optional<double> step = {};
-  std::vector<std::string> choices = {};
-  std::optional<SettingValue> default_value = {};
-};
-
-Settings default_settings(const std::vector<SettingDescription>& descriptions);
-
-// refuses the first value that does not fit its description
-std::optional<Refusal> check_settings(const std::vector<SettingDescription>& descriptions,
-                                      const Settings& settings);
+using stilltracking::check_settings;
+using stilltracking::default_settings;
+using stilltracking::SettingDescription;
+using stilltracking::Settings;
+using stilltracking::SettingType;
+using stilltracking::SettingValue;
 
 }  // namespace stilltracking::graph

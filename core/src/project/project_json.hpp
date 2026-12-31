@@ -5,7 +5,7 @@
 
 #pragma once
 
-#include <nlohmann/json.hpp>
+#include <stilltracking/json_reader.hpp>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -20,8 +20,7 @@ std::variant<Project, graph::Refusal> read(std::string_view text);
 
 std::string write(const Project& project);
 
-// keeps the keys in the order they are written
-using Json = nlohmann::ordered_json;
+using json::Json;
 
 Json write_operator(const Operator& op);
 Json write_connection(const Connection& connection);

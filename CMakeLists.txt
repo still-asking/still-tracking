@@ -16,6 +16,7 @@ enable_testing()
 # Turn on compiler warnings, stop the build on warnings
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
+add_subdirectory(libs/common)
 add_subdirectory(libs/log)
 add_subdirectory(libs/messages)
 add_subdirectory(core)

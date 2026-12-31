@@ -12,7 +12,6 @@ add_executable(stilltracking-core-tests
   graph/inbox_test.cpp
   graph/live_scheduler_test.cpp
   graph/replay_scheduler_test.cpp
-  graph/setting_test.cpp
   operators/registry_test.cpp
   operators/translate_test.cpp
   project/build_test.cpp

@@ -11,8 +11,8 @@
 #include <cstdint>
 #include <format>
 #include <nlohmann/json.hpp>
-#include <optional>
 #include <stdexcept>
+#include <stilltracking/json_reader.hpp>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -35,126 +35,16 @@ constexpr std::array<std::pair<std::string_view, graph::DataType>, 2> data_types
 
 // ---- reading ----
 
-// stops the reading at the first problem. read turns it into a refusal
-class ReadError : public std::runtime_error {
- private:
-  graph::Refusal refusal_;
-
- public:
-  explicit ReadError(graph::Refusal refusal)
-      : std::runtime_error(refusal.message), refusal_(std::move(refusal)) {}
-
-  const graph::Refusal& refusal() const {
-    return refusal_;
-  }
-};
-
-// a value of the file and where it is, such as /spaces/0/sources/1/name
-struct Field {
-  const Json* value = nullptr;
-  std::string path;
-};
-
-ReadError wrong_type(const Field& field, std::string_view expected) {
-  // the path of the whole file is empty
-  const std::string name = field.path.empty() ? "/" : field.path;
-  return ReadError({.code = "wrong_type",
-                    .message = std::format("'{}' must be of type {}", name, expected),
-                    .field = field.path});
-}
-
-std::optional<Field> find(const Field& parent, const std::string& key) {
-  if (!parent.value->is_object()) {
-    throw wrong_type(parent, "an object");
-  }
-  const auto found = parent.value->find(key);
-  if (found == parent.value->end()) {
-    return std::nullopt;
-  }
-  return Field{.value = &*found, .path = std::format("{}/{}", parent.path, key)};
-}
-
-Field require(const Field& parent, const std::string& key) {
-  auto field = find(parent, key);
-  if (!field) {
-    const std::string path = std::format("{}/{}", parent.path, key);
-    throw ReadError({.code = "missing_field",
-                     .message = std::format("field '{}' is missing", path),
-                     .field = path});
-  }
-  return *std::move(field);
-}
-
-std::string read_text(const Field& field) {
-  if (!field.value->is_string()) {
-    throw wrong_type(field, "a text");
-  }
-  return field.value->get<std::string>();
-}
-
-double read_number(const Field& field) {
-  if (!field.value->is_number()) {
-    throw wrong_type(field, "a number");
-  }
-  return field.value->get<double>();
-}
-
-std::uint64_t read_whole_number(const Field& field) {
-  if (!field.value->is_number_unsigned()) {
-    throw wrong_type(field, "a positive whole number");
-  }
-  return field.value->get<std::uint64_t>();
-}
-
-std::vector<Field> read_items(const Field& field) {
-  if (!field.value->is_array()) {
-    throw wrong_type(field, "a list");
-  }
-  std::vector<Field> items;
-  for (const auto& item : *field.value) {
-    items.push_back(Field{.value = &item, .path = std::format("{}/{}", field.path, items.size())});
-  }
-  return items;
-}
-
-// an optional text, empty when it is not in the file
-std::string read_text_if_present(const Field& parent, const std::string& key) {
-  const auto field = find(parent, key);
-  return field ? read_text(*field) : std::string{};
-}
-
-// an optional list of objects, empty when it is not in the file
-template <typename T>
-std::vector<T> read_list(const Field& parent, const std::string& key, T (*read_one)(const Field&)) {
-  std::vector<T> list;
-  if (const auto field = find(parent, key)) {
-    for (const auto& item : read_items(*field)) {
-      list.push_back(read_one(item));
-    }
-  }
-  return list;
-}
-
-// an optional object, nothing when it is not in the file
-template <typename T>
-std::optional<T> read_if_present(const Field& parent, const std::string& key,
-                                 T (*read_one)(const Field&)) {
-  const auto field = find(parent, key);
-  return field ? std::optional<T>(read_one(*field)) : std::nullopt;
-}
-
-template <std::size_t Size>
-std::array<double, Size> read_numbers(const Field& field) {
-  const auto items = read_items(field);
-  if (items.size() != Size) {
-    throw wrong_type(field, std::format("a list of {} numbers", Size));
-  }
-  std::array<double, Size> numbers = {};
-  for (std::size_t i = 0; i < Size; ++i) {
-    numbers.at(i) = read_number(items.at(i));
-  }
-  return numbers;
-}
+using json::Field;
+using json::read_if_present;
+using json::read_list;
+using json::read_number;
+using json::read_numbers;
+using json::read_text;
+using json::read_text_if_present;
+using json::read_whole_number;
+using json::ReadError;
+using json::require;
 
 graph::DataType read_data_type(const Field& field) {
   const std::string name = read_text(field);
@@ -168,28 +58,8 @@ graph::DataType read_data_type(const Field& field) {
                    .field = field.path});
 }
 
-graph::Settings read_settings(const Field& parent) {
-  graph::Settings settings;
-  const auto field = find(parent, "settings");
-  if (!field) {
-    return settings;
-  }
-  if (!field->value->is_object()) {
-    throw wrong_type(*field, "an object");
-  }
-  for (const auto& [name, value] : field->value->items()) {
-    if (value.is_boolean()) {
-      settings.emplace(name, value.template get<bool>());
-    } else if (value.is_number()) {
-      settings.emplace(name, value.template get<double>());
-    } else if (value.is_string()) {
-      settings.emplace(name, value.template get<std::string>());
-    } else {
-      throw wrong_type(Field{.value = &value, .path = std::format("{}/{}", field->path, name)},
-                       "a number, true, false or a text");
-    }
-  }
-  return settings;
+graph::Settings read_settings_if_present(const Field& parent) {
+  return json::read_if_present(parent, "settings", json::read_settings).value_or(graph::Settings{});
 }
 
 Pose read_pose(const Field& field) {
@@ -228,7 +98,7 @@ Source read_source(const Field& field) {
                 .model = read_model(require(field, "model")),
                 .pose = read_if_present(field, "pose", read_pose),
                 .device = read_if_present(field, "device", read_device),
-                .settings = read_settings(field)};
+                .settings = read_settings_if_present(field)};
 }
 
 Operator read_operator(const Field& field) {
@@ -237,7 +107,7 @@ Operator read_operator(const Field& field) {
                   .comment = read_text_if_present(field, "comment"),
                   .type = read_text(require(field, "type")),
                   .canvas = read_canvas(require(field, "canvas")),
-                  .settings = read_settings(field)};
+                  .settings = read_settings_if_present(field)};
 }
 
 Connection read_connection(const Field& field) {
@@ -260,16 +130,7 @@ Space read_space(const Field& field) {
 
 Project read_project(const Field& field) {
   // first, because the rest of a newer format may look different
-  const Field format = require(field, "format");
-  const std::uint64_t version = read_whole_number(format);
-  if (version != supported_format) {
-    throw ReadError(
-        {.code = "unsupported_format",
-         .message = std::format(
-             "the project file has format '{}', but this StillTracking version reads format '{}'",
-             version, supported_format),
-         .field = format.path});
-  }
+  json::check_format(field, supported_format, "project file");
   return Project{.revision = read_whole_number(require(field, "revision")),
                  .id = read_text(require(field, "id")),
                  .name = read_text(require(field, "name")),
@@ -364,15 +225,7 @@ Json write_space(const Space& space) {
 }  // namespace
 
 std::variant<Project, graph::Refusal> read(std::string_view text) {
-  try {
-    const Json json = Json::parse(text);
-    return read_project(Field{.value = &json, .path = ""});
-  } catch (const ReadError& error) {
-    return error.refusal();
-  } catch (const Json::exception& error) {
-    // the text of the error gives the line and the column
-    return graph::Refusal{.code = "invalid_json", .message = error.what(), .field = ""};
-  }
+  return json::read_document(text, read_project);
 }
 
 Json write_settings(const graph::Settings& settings) {
