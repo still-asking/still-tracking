@@ -6,6 +6,11 @@ SPDX-FileCopyrightText = "2026 Still Asking SAS"
 SPDX-License-Identifier = "LicenseRef-StillTracking-logo"
 
 [[annotations]]
-path = ["CMakePresets.json", "vcpkg.json", "vcpkg-configuration.json"]
+path = ["CMakePresets.json", "vcpkg.json", "vcpkg-configuration.json", "schemas/*.schema.json"]
 SPDX-FileCopyrightText = "2026 Still Asking SAS"
 SPDX-License-Identifier = "AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception"
+
+[[annotations]]
+path = ["vcpkg-ports/nanoid-cpp/**"]
+SPDX-FileCopyrightText = "2020 Mykola Morozov"
+SPDX-License-Identifier = "MIT"

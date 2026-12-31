@@ -3,22 +3,52 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
 
+#include <csignal>
+#include <cstddef>
 #include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <iostream>
+#include <span>
 #include <stilltracking/log.hpp>
 
+#include "project/open.hpp"
+#include "project/running_project.hpp"
+
 namespace logging = stilltracking::logging;
+namespace project = stilltracking::project;
 
 namespace {
 constexpr logging::Event started = logging::Event{"started"};
+constexpr logging::Event stopped = logging::Event{"stopped"};
 constexpr logging::Logger logger = logging::Logger{"main"};
+
+// Ctrl+C, and the stop of a container. every thread started later ignores them, so that only
+// sigwait receives them
+sigset_t block_stop_signals() {
+  sigset_t signals = {};
+  sigemptyset(&signals);
+  sigaddset(&signals, SIGINT);
+  sigaddset(&signals, SIGTERM);
+  pthread_sigmask(SIG_BLOCK, &signals, nullptr);
+  return signals;
+}
 }  // namespace
 
-int main() {
+// the first argument is the project file
+int main(int argc, char** argv) {
   try {
+    const sigset_t stop_signals = block_stop_signals();
     logging::start(logging::Config{"core", "core-1"});
     logger.info(started, "core started", {{"version", "0.1.0"}});
+
+    const std::span arguments(argv, static_cast<std::size_t>(argc));
+    const std::filesystem::path path = arguments.size() > 1 ? arguments[1] : "project.json";
+    const project::RunningProject running(project::open_project(std::filesystem::absolute(path)));
+
+    int signal = 0;
+    sigwait(&stop_signals, &signal);
+    logger.info(stopped, "core stopped");
   } catch (const std::exception& error) {
     std::cerr << error.what();
     return EXIT_FAILURE;

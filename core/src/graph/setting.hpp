@@ -11,6 +11,8 @@
 #include <variant>
 #include <vector>
 
+#include "graph/refusal.hpp"
+
 namespace stilltracking::graph {
 
 enum class SettingType { number, on_off, choice, text };
@@ -31,5 +33,11 @@ struct SettingDescription {
   std::vector<std::string> choices = {};
   std::optional<SettingValue> default_value = {};
 };
+
+Settings default_settings(const std::vector<SettingDescription>& descriptions);
+
+// refuses the first value that does not fit its description
+std::optional<Refusal> check_settings(const std::vector<SettingDescription>& descriptions,
+                                      const Settings& settings);
 
 }  // namespace stilltracking::graph

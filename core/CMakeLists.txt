@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
 
 add_executable(stilltracking-core src/main.cpp)
-target_link_libraries(stilltracking-core PRIVATE stilltracking-log)
+target_link_libraries(stilltracking-core PRIVATE stilltracking-project)
 
 add_library(stilltracking-graph STATIC
   src/graph/graph.cpp
@@ -12,7 +12,8 @@ add_library(stilltracking-graph STATIC
   src/graph/live_scheduler.cpp
   src/graph/message.cpp
   src/graph/replay_scheduler.cpp
-  src/graph/scheduling.cpp)
+  src/graph/scheduling.cpp
+  src/graph/setting.cpp)
 target_include_directories(stilltracking-graph PUBLIC src)
 target_link_libraries(stilltracking-graph PUBLIC stilltracking-messages PRIVATE stilltracking-log)
 
@@ -20,5 +21,19 @@ add_library(stilltracking-operators STATIC
   src/operators/registry.cpp
   src/operators/translate.cpp)
 target_link_libraries(stilltracking-operators PUBLIC stilltracking-graph)
+
+find_package(nanoid CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+
+add_library(stilltracking-project STATIC
+  src/project/build.cpp
+  src/project/create.cpp
+  src/project/open.cpp
+  src/project/project_file.cpp
+  src/project/project_json.cpp
+  src/project/running_project.cpp)
+target_link_libraries(stilltracking-project
+  PUBLIC stilltracking-graph stilltracking-log nlohmann_json::nlohmann_json
+  PRIVATE stilltracking-operators nanoid::nanoid)
 
 add_subdirectory(tests)

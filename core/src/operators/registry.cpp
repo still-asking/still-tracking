@@ -21,14 +21,10 @@ RegisteredOperator entry() {
           .create = []() -> std::shared_ptr<graph::Operator> { return std::make_shared<T>(); }};
 }
 
-graph::Settings default_settings(const graph::OperatorDescription& description) {
-  graph::Settings settings;
-  for (const auto& setting : description.settings) {
-    if (setting.default_value) {
-      settings.emplace(setting.name, *setting.default_value);
-    }
-  }
-  return settings;
+const RegisteredOperator* find(const std::string& type) {
+  const auto found = std::ranges::find_if(
+      registry(), [&](const auto& registered) { return registered.description.type == type; });
+  return found == registry().end() ? nullptr : &*found;
 }
 
 }  // namespace
@@ -41,15 +37,19 @@ const std::vector<RegisteredOperator>& registry() {
   return operators;
 }
 
+std::vector<graph::SettingDescription> settings_of(const std::string& type) {
+  const auto* found = find(type);
+  return found == nullptr ? std::vector<graph::SettingDescription>{} : found->description.settings;
+}
+
 std::optional<graph::Node> create(const std::string& type) {
-  const auto found = std::ranges::find_if(
-      registry(), [&](const auto& registered) { return registered.description.type == type; });
-  if (found == registry().end()) {
+  const auto* found = find(type);
+  if (found == nullptr) {
     return std::nullopt;
   }
 
   auto instance = found->create();
-  instance->on_settings(default_settings(found->description));
+  instance->on_settings(graph::default_settings(found->description.settings));
   return graph::Node{.description = found->description, .instance = std::move(instance)};
 }
 
