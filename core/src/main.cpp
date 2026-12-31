@@ -12,16 +12,22 @@
 #include <span>
 #include <stilltracking/driver_description.hpp>
 #include <stilltracking/log.hpp>
+#include <stilltracking/refusal.hpp>
+#include <variant>
 
+#include "config/config.hpp"
+#include "config/driver_key.hpp"
 #include "project/open.hpp"
 #include "project/running_project.hpp"
 
+namespace config = stilltracking::config;
 namespace driver = stilltracking::driver;
 namespace logging = stilltracking::logging;
 namespace project = stilltracking::project;
 
 namespace {
 constexpr logging::Event started = logging::Event{"started"};
+constexpr logging::Event not_started = logging::Event{"not_started"};
 constexpr logging::Event stopped = logging::Event{"stopped"};
 constexpr logging::Logger logger = logging::Logger{"main"};
 
@@ -35,9 +41,15 @@ sigset_t block_stop_signals() {
   pthread_sigmask(SIG_BLOCK, &signals, nullptr);
   return signals;
 }
+
+int stop_with(const stilltracking::Refusal& refusal, const std::filesystem::path& path) {
+  logger.error(not_started, refusal.message,
+               {{"path", path.string()}, {"code", refusal.code}, {"field", refusal.field}});
+  return EXIT_FAILURE;
+}
 }  // namespace
 
-// the first argument is the project file, and the second is the folder of the drivers
+// the only argument is the configuration file
 int main(int argc, char** argv) {
   try {
     const sigset_t stop_signals = block_stop_signals();
@@ -45,11 +57,19 @@ int main(int argc, char** argv) {
     logger.info(started, "core started", {{"version", "0.1.0"}});
 
     const std::span arguments(argv, static_cast<std::size_t>(argc));
-    const std::filesystem::path path = arguments.size() > 1 ? arguments[1] : "project.json";
-    const std::filesystem::path drivers = arguments.size() > 2 ? arguments[2] : "drivers";
-    const project::RunningProject running(
-        project::open_project(std::filesystem::absolute(path),
-                              driver::load_descriptions(std::filesystem::absolute(drivers))));
+    const std::filesystem::path path = arguments.size() > 1 ? arguments[1] : "core.json";
+    const auto opened = config::open_config(path);
+    if (const auto* refusal = std::get_if<stilltracking::Refusal>(&opened)) {
+      return stop_with(*refusal, path);
+    }
+    const auto& configuration = std::get<config::Config>(opened);
+    const auto key = config::open_driver_key(configuration.driver_key);
+    if (const auto* refusal = std::get_if<stilltracking::Refusal>(&key)) {
+      return stop_with(*refusal, configuration.driver_key);
+    }
+
+    const project::RunningProject running(project::open_project(
+        configuration.project, driver::load_descriptions(configuration.drivers)));
 
     int signal = 0;
     sigwait(&stop_signals, &signal);
