@@ -43,12 +43,16 @@ namespace project = stilltracking::project;
 
 namespace {
 
-// a source connected to the operator "first", and an operator "second" that is not connected
+// a source linked to a device and connected to the operator "first", and an operator "second" that
+// is not connected
 project::Project test_project() {
-  const project::Source source = {.id = "source",
-                                  .name = "Source",
-                                  .model = {.program = "driver-sim", .key = "sim-detector"},
-                                  .settings = {{"speed", 0.0}, {"rate", 1.0}}};
+  const project::Source source = {
+      .id = "source",
+      .name = "Source",
+      .model = {.program = "driver-sim", .key = "sim-detector"},
+      .device =
+          project::DeviceLink{.program = "driver-sim", .key = "SIM-0001", .stream = "detections"},
+      .settings = {{"speed", 0.0}, {"rate", 1.0}}};
   const graph::Settings settings = {{"x", 0.0}, {"y", 0.0}, {"z", 0.0}};
   const project::Operator first = {
       .id = "first", .name = "First", .type = "translate", .settings = settings};
@@ -179,6 +183,21 @@ TEST_CASE_METHOD(Fixture, "place source saves its position") {
   const auto saved = space().sources.at(0).pose.value_or(project::Pose{});
   CHECK(saved.position == pose.position);
   CHECK(saved.rotation == pose.rotation);
+}
+
+TEST_CASE_METHOD(Fixture, "change model removes the device and keeps what still fits") {
+  accepted(project::PlaceSource{.id = "source", .pose = pose});
+
+  detector.key = "slow-detector";
+  CHECK(accepted(project::ChangeModel{.id = "source", .model = detector}).revision == 2);
+
+  const auto source = space().sources.at(0);
+  CHECK(source.model.key == "slow-detector");
+  CHECK_FALSE(source.device.has_value());
+  CHECK(source.pose.value_or(project::Pose{}).position == pose.position);
+  CHECK(space().connections.size() == 1);
+  // the speed is kept, the rate no longer fits, and the size is new
+  CHECK(source.settings == graph::Settings{{"speed", 0.0}, {"rate", 0.0}, {"size", 1.0}});
 }
 
 TEST_CASE_METHOD(Fixture, "rename node changes the name of an operator or a source") {
@@ -320,6 +339,12 @@ TEST_CASE_METHOD(Fixture, "refused command on a source gives the reason and chan
   CHECK(refused(project::PlaceSource{.id = "source", .pose = {.rotation = {0, 0, 0, 2}}}) ==
         "invalid_rotation pose/rotation");
   CHECK(refused(project::PlaceSource{.id = "first", .pose = pose}) == "unknown_source id");
+
+  auto model = detector;
+  model.key = "unknown";
+  CHECK(refused(project::ChangeModel{.id = "source", .model = model}) == "unknown_model model/key");
+  model.key = "sim-tracker";
+  CHECK(refused(project::ChangeModel{.id = "source", .model = model}) == "unknown_stream type");
 
   CHECK(project::write(running.project()) == before);
   CHECK(notified.empty());

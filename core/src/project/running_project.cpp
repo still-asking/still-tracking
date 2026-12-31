@@ -147,6 +147,18 @@ std::variant<RunningProject::FoundNode, graph::Refusal> RunningProject::find_nod
                         .field = "id"};
 }
 
+std::variant<Source*, graph::Refusal> RunningProject::find_source(const std::string& id) {
+  auto found = find_node(id);
+  if (const auto* found_node = std::get_if<FoundNode>(&found)) {
+    if (auto* const* source = std::get_if<Source*>(&found_node->node)) {
+      return *source;
+    }
+  }
+  return graph::Refusal{.code = "unknown_source",
+                        .message = std::format("source '{}' could not be found", id),
+                        .field = "id"};
+}
+
 std::vector<graph::SettingDescription> RunningProject::settings_of(const Operator& op) const {
   return operators::settings_of(op.type);
 }
@@ -211,23 +223,47 @@ RunningProject::ApplyResult RunningProject::apply(const AddSource& change) {
 }
 
 RunningProject::ApplyResult RunningProject::apply(const PlaceSource& change) {
-  auto found = find_node(change.id);
-  const auto* found_node = std::get_if<FoundNode>(&found);
-  auto* const* source = found_node == nullptr ? nullptr : std::get_if<Source*>(&found_node->node);
-  if (source == nullptr) {
-    return graph::Refusal{.code = "unknown_source",
-                          .message = std::format("source '{}' could not be found", change.id),
-                          .field = "id"};
+  auto found = find_source(change.id);
+  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
+    return std::move(*refusal);
   }
   if (auto refusal = check_pose(change.pose)) {
     return *std::move(refusal);
   }
 
-  const auto previous = std::exchange((*source)->pose, change.pose);
+  const auto previous = std::exchange(std::get<Source*>(found)->pose, change.pose);
   return Applied{.log = {{"change", "place_source"},
                          {"source", change.id},
                          {"previous", previous ? write_pose(*previous) : Json()},
                          {"value", write_pose(change.pose)}}};
+}
+
+RunningProject::ApplyResult RunningProject::apply(const ChangeModel& change) {
+  auto found = find_source(change.id);
+  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
+    return std::move(*refusal);
+  }
+  auto& source = *std::get<Source*>(found);
+
+  Source changed = source;
+  changed.model = change.model;
+  changed.device.reset();
+  const auto descriptions = settings_of(changed);
+  std::erase_if(changed.settings, [&](const auto& setting) {
+    return graph::check_settings(descriptions, {setting}).has_value();
+  });
+  // merge only adds the settings that are missing
+  changed.settings.merge(graph::default_settings(descriptions));
+  // the type of the source stays, so its connections are still valid
+  if (auto refusal = check_source(changed, drivers_)) {
+    return *std::move(refusal);
+  }
+
+  const auto previous = std::exchange(source, std::move(changed));
+  return Applied{.log = {{"change", "change_model"},
+                         {"source", source.id},
+                         {"previous", write_source(previous)},
+                         {"value", write_source(source)}}};
 }
 
 RunningProject::ApplyResult RunningProject::apply(const RenameNode& change) {

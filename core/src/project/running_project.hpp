@@ -56,6 +56,7 @@ class RunningProject {
   std::variant<FoundOperator, graph::Refusal> find_operator(const std::string& id,
                                                             const std::string& field);
   std::variant<FoundNode, graph::Refusal> find_node(const std::string& id);
+  std::variant<Source*, graph::Refusal> find_source(const std::string& id);
   std::vector<graph::SettingDescription> settings_of(const Operator& op) const;
   std::vector<graph::SettingDescription> settings_of(const Source& source) const;
 
@@ -63,6 +64,7 @@ class RunningProject {
   ApplyResult apply(const AddOperator& change);
   ApplyResult apply(const AddSource& change);
   ApplyResult apply(const PlaceSource& change);
+  ApplyResult apply(const ChangeModel& change);
   ApplyResult apply(const RenameNode& change);
   ApplyResult apply(const RemoveNode& change);
   ApplyResult apply(const MoveNode& change);

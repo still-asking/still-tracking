@@ -38,6 +38,12 @@ struct PlaceSource {
   Pose pose;
 };
 
+// removes the link to the device, and keeps the settings that fit the new model
+struct ChangeModel {
+  std::string id;
+  DeviceModel model;
+};
+
 // a node is an operator or a source, like in the graph
 struct RenameNode {
   std::string id;
@@ -71,8 +77,9 @@ struct RenameProject {
   std::string name;
 };
 
-using Change = std::variant<AddOperator, AddSource, PlaceSource, RenameNode, RemoveNode, MoveNode,
-                            Connect, Disconnect, ChangeSettings, RenameProject>;
+using Change =
+    std::variant<AddOperator, AddSource, PlaceSource, ChangeModel, RenameNode, RemoveNode, MoveNode,
+                 Connect, Disconnect, ChangeSettings, RenameProject>;
 
 struct Command {
   std::uint64_t revision = 0;  // the one it was based on
