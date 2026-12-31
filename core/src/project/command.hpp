@@ -6,9 +6,11 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <variant>
 
+#include "graph/refusal.hpp"
 #include "graph/setting.hpp"
 #include "project/project.hpp"
 
@@ -64,6 +66,8 @@ struct Command {
 struct Answer {
   std::uint64_t revision = 0;
   std::string created_id = {};
+  // the change is active, but it is not in the file
+  std::optional<graph::Refusal> save_problem = {};
 };
 
 }  // namespace stilltracking::project

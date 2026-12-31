@@ -8,8 +8,13 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <future>
 #include <memory>
+#include <nlohmann/json.hpp>
+#include <stilltracking/log.hpp>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -24,11 +29,14 @@
 #include "graph/setting.hpp"
 #include "project/build.hpp"
 #include "project/command.hpp"
+#include "project/open.hpp"
 #include "project/project.hpp"
 #include "project/project_json.hpp"
 #include "stilltracking/messages.hpp"
+#include "test_folder.hpp"
 
 namespace graph = stilltracking::graph;
+namespace logging = stilltracking::logging;
 namespace messages = stilltracking::messages;
 namespace project = stilltracking::project;
 
@@ -61,10 +69,15 @@ constexpr project::CanvasPosition canvas{.x = 320, .y = 140};
 
 // a running project, and what the commands of a test need to read
 struct Fixture {
-  project::RunningProject running{test_project(), graphs_of(test_project())};
+  TestFolder folder;
+  std::filesystem::path path = folder.file("project.json");
+  std::vector<std::uint64_t> notified;
+  project::RunningProject running{
+      {.path = path, .project = test_project(), .graphs = graphs_of(test_project())},
+      [this](const project::Project& changed) { notified.push_back(changed.revision); }};
 
   project::Answer accepted(const project::Change& change) {
-    const auto result = running.execute({.revision = 0, .change = change});
+    const auto result = running.execute({.revision = 0, .change = change}, "test");
     if (const auto* refusal = std::get_if<graph::Refusal>(&result)) {
       FAIL(refusal->message);
     }
@@ -73,7 +86,7 @@ struct Fixture {
 
   // the code of the refusal and the field at fault
   std::string refused(const project::Change& change) {
-    const auto result = running.execute({.revision = 0, .change = change});
+    const auto result = running.execute({.revision = 0, .change = change}, "test");
     const auto* refusal = std::get_if<graph::Refusal>(&result);
     return refusal == nullptr ? "accepted" : refusal->code + " " + refusal->field;
   }
@@ -179,10 +192,14 @@ TEST_CASE("changed setting is used for the next detection") {
                                   .inputs = {{.name = "in", .type = graph::DataType::detections}}},
                   .instance = std::make_shared<Receiver>(std::move(x))});
   graph.connect({.from = "first", .output = "detections", .to = "receiver", .input = "in"});
-  project::RunningProject running(test_project(), std::move(graphs));
+  const TestFolder folder;
+  project::RunningProject running({.path = folder.file("project.json"),
+                                   .project = test_project(),
+                                   .graphs = std::move(graphs)});
 
   const auto result = running.execute(
-      {.revision = 0, .change = project::ChangeSettings{.id = "first", .settings = {{"x", 1.0}}}});
+      {.revision = 0, .change = project::ChangeSettings{.id = "first", .settings = {{"x", 1.0}}}},
+      "test");
   running.send("source", detection_at_zero(), "space");
 
   REQUIRE(std::holds_alternative<project::Answer>(result));
@@ -195,6 +212,7 @@ TEST_CASE("changed setting is used for the next detection") {
 TEST_CASE_METHOD(Fixture, "refused command gives the reason and changes nothing") {
   accepted(project::Connect{{.from = "first", .to = "second"}});
   const std::string before = project::write(running.project());
+  const auto notified_before = notified;
 
   CHECK(refused(project::AddOperator{
             .space = "space", .type = "unknown", .name = "Third", .canvas = canvas}) ==
@@ -215,6 +233,44 @@ TEST_CASE_METHOD(Fixture, "refused command gives the reason and changes nothing"
   CHECK(refused(project::Disconnect{{.from = "source", .to = "second"}}) == "unknown_connection ");
 
   CHECK(project::write(running.project()) == before);
+  CHECK(read_text(path) == before);
+  CHECK(notified == notified_before);
+}
+
+TEST_CASE_METHOD(Fixture, "command saves the project and notifies its new revision") {
+  accepted(project::RenameProject{.name = "Renamed"});
+
+  CHECK(read_text(path) == project::write(running.project()));
+  CHECK(notified == std::vector<std::uint64_t>{1});
+}
+
+TEST_CASE_METHOD(Fixture, "change stays active when it cannot be saved") {
+  // a folder cannot be replaced by a file
+  std::filesystem::create_directories(path / "folder");
+
+  const auto answer = accepted(project::RenameProject{.name = "Renamed"});
+
+  CHECK(answer.save_problem.value_or(graph::Refusal{}).code == "unwritable_file");
+  CHECK(running.project().name == "Renamed");
+}
+
+TEST_CASE_METHOD(Fixture, "log has who changed a setting and its previous value") {
+  logging::start(
+      logging::Config{"test", "test-1", logging::ConsoleFormat::automatic, folder.file("logs")});
+
+  accepted(project::ChangeSettings{.id = "first", .settings = {{"x", 1.0}}});
+
+  std::ifstream log(folder.file("logs") / "test-1.jsonl");
+  std::string line;
+  REQUIRE(std::getline(log, line));
+  const auto json = nlohmann::json::parse(line);
+  CHECK(json.at("event") == "project_changed");
+  CHECK(json.at("change") == "change_settings");
+  CHECK(json.at("operator") == "first");
+  CHECK(json.at("previous") == nlohmann::json{{"x", 0}});
+  CHECK(json.at("value") == nlohmann::json{{"x", 1}});
+  CHECK(json.at("revision") == 1);
+  CHECK(json.at("session") == "test");
 }
 
 TEST_CASE_METHOD(Fixture, "commands from several threads are all applied") {
@@ -227,8 +283,10 @@ TEST_CASE_METHOD(Fixture, "commands from several threads are all applied") {
       for (std::size_t j = 0; j < commands_per_thread; ++j) {
         running.execute(
             {.revision = 0,
-             .change = project::AddOperator{
-                 .space = "space", .type = "translate", .name = "Added", .canvas = canvas}});
+             .change =
+                 project::AddOperator{
+                     .space = "space", .type = "translate", .name = "Added", .canvas = canvas}},
+            "test");
       }
     });
   }

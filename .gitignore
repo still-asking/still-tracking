@@ -13,6 +13,10 @@ build/
 # Logs
 /logs/
 
+# StillTracking Project files
+/project.json
+/project.json.tmp
+
 # Editor index cache (clangd)
 .cache/
 

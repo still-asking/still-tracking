@@ -26,9 +26,6 @@ namespace stilltracking::project {
 
 namespace {
 
-// keeps the keys in the order they are written
-using Json = nlohmann::ordered_json;
-
 constexpr std::uint64_t supported_format = 1;
 
 constexpr std::array<std::pair<std::string_view, graph::DataType>, 2> data_types = {{
@@ -324,19 +321,9 @@ void add_list_if_any(Json& json, const std::string& key, const std::vector<T>& l
 }
 
 void add_settings_if_any(Json& json, const graph::Settings& settings) {
-  for (const auto& [name, value] : settings) {
-    if (const auto* number = std::get_if<double>(&value)) {
-      json["settings"][name] = number_to_json(*number);
-    } else if (const auto* on = std::get_if<bool>(&value)) {
-      json["settings"][name] = *on;
-    } else {
-      json["settings"][name] = std::get<std::string>(value);
-    }
+  if (!settings.empty()) {
+    json["settings"] = write_settings(settings);
   }
-}
-
-Json canvas_to_json(const CanvasPosition& canvas) {
-  return {{"x", number_to_json(canvas.x)}, {"y", number_to_json(canvas.y)}};
 }
 
 Json write_region(const Region& region) {
@@ -349,7 +336,7 @@ Json write_source(const Source& source) {
   Json json = {{"id", source.id}, {"name", source.name}};
   add_text_if_any(json, "comment", source.comment);
   json["type"] = data_type_name(source.type);
-  json["canvas"] = canvas_to_json(source.canvas);
+  json["canvas"] = write_canvas(source.canvas);
   json["model"] = {{"program", source.model.program}, {"key", source.model.key}};
   if (source.pose) {
     json["pose"] = {{"position", numbers_to_json(source.pose->position)},
@@ -361,24 +348,6 @@ Json write_source(const Source& source) {
                       {"stream", source.device->stream}};
   }
   add_settings_if_any(json, source.settings);
-  return json;
-}
-
-Json write_operator(const Operator& op) {
-  Json json = {{"id", op.id}, {"name", op.name}};
-  add_text_if_any(json, "comment", op.comment);
-  json["type"] = op.type;
-  json["canvas"] = canvas_to_json(op.canvas);
-  add_settings_if_any(json, op.settings);
-  return json;
-}
-
-Json write_connection(const Connection& connection) {
-  Json json = {{"from", connection.from}};
-  add_text_if_any(json, "output", connection.output);
-  json["to"] = connection.to;
-  add_text_if_any(json, "input", connection.input);
-  add_text_if_any(json, "comment", connection.comment);
   return json;
 }
 
@@ -404,6 +373,42 @@ std::variant<Project, graph::Refusal> read(std::string_view text) {
     // the text of the error gives the line and the column
     return graph::Refusal{.code = "invalid_json", .message = error.what(), .field = ""};
   }
+}
+
+Json write_settings(const graph::Settings& settings) {
+  Json json = Json::object();
+  for (const auto& [name, value] : settings) {
+    if (const auto* number = std::get_if<double>(&value)) {
+      json[name] = number_to_json(*number);
+    } else if (const auto* on = std::get_if<bool>(&value)) {
+      json[name] = *on;
+    } else {
+      json[name] = std::get<std::string>(value);
+    }
+  }
+  return json;
+}
+
+Json write_canvas(const CanvasPosition& canvas) {
+  return {{"x", number_to_json(canvas.x)}, {"y", number_to_json(canvas.y)}};
+}
+
+Json write_operator(const Operator& op) {
+  Json json = {{"id", op.id}, {"name", op.name}};
+  add_text_if_any(json, "comment", op.comment);
+  json["type"] = op.type;
+  json["canvas"] = write_canvas(op.canvas);
+  add_settings_if_any(json, op.settings);
+  return json;
+}
+
+Json write_connection(const Connection& connection) {
+  Json json = {{"from", connection.from}};
+  add_text_if_any(json, "output", connection.output);
+  json["to"] = connection.to;
+  add_text_if_any(json, "input", connection.input);
+  add_text_if_any(json, "comment", connection.comment);
+  return json;
 }
 
 std::string write(const Project& project) {

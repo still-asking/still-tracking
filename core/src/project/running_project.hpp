@@ -5,16 +5,20 @@
 
 #pragma once
 
+#include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
+#include <stilltracking/log.hpp>
 #include <string>
 #include <variant>
 
 #include "graph/live_scheduler.hpp"
 #include "graph/operator.hpp"
 #include "graph/refusal.hpp"
-#include "project/build.hpp"
 #include "project/command.hpp"
+#include "project/open.hpp"
 #include "project/project.hpp"
 
 namespace stilltracking::project {
@@ -26,10 +30,16 @@ class RunningProject {
     Operator* op = nullptr;
   };
 
-  // the identifier of what was created, empty if nothing was
-  using Applied = std::variant<std::string, graph::Refusal>;
+  struct Applied {
+    std::string created_id = {};
+    logging::Extras log = {};  // what changed, with its previous value
+  };
+  using ApplyResult = std::variant<Applied, graph::Refusal>;
 
   mutable std::mutex mutex_;
+  std::filesystem::path path_;
+  std::optional<graph::Refusal> problem_;
+  std::function<void(const Project&)> on_change_;
   Project project_;
   // one per space. this list never changes, so it is read without the mutex
   std::map<std::string, graph::LiveScheduler> schedulers_;
@@ -39,20 +49,21 @@ class RunningProject {
   CanvasPosition* find_canvas(const std::string& id);
 
   // each one changes the running graph first, because it can refuse, and then the project
-  Applied apply(const AddOperator& change);
-  Applied apply(const RenameOperator& change);
-  Applied apply(const RemoveOperator& change);
-  Applied apply(const Connect& change);
-  Applied apply(const Disconnect& change);
-  Applied apply(const ChangeSettings& change);
-  Applied apply(const RenameProject& change);
-  Applied apply(const MoveBox& change);
+  ApplyResult apply(const AddOperator& change);
+  ApplyResult apply(const RenameOperator& change);
+  ApplyResult apply(const RemoveOperator& change);
+  ApplyResult apply(const Connect& change);
+  ApplyResult apply(const Disconnect& change);
+  ApplyResult apply(const ChangeSettings& change);
+  ApplyResult apply(const RenameProject& change);
+  ApplyResult apply(const MoveBox& change);
 
  public:
-  // the graphs are the ones built from this project
-  RunningProject(Project project, Graphs graphs);
+  // on_change receives each new revision, in order. it must not call this object
+  explicit RunningProject(OpenedProject opened, std::function<void(const Project&)> on_change = {});
 
-  std::variant<Answer, graph::Refusal> execute(const Command& command);
+  // session is who sends the command
+  std::variant<Answer, graph::Refusal> execute(const Command& command, const std::string& session);
   Project project() const;
   void send(const std::string& source, const graph::Result& result, const std::string& space);
 };

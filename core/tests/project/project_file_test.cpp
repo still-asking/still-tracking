@@ -16,44 +16,12 @@
 #include "project/create.hpp"
 #include "project/project.hpp"
 #include "project/project_json.hpp"
+#include "test_folder.hpp"
 
 namespace graph = stilltracking::graph;
 namespace project = stilltracking::project;
 
 namespace {
-
-// a new folder for each test, deleted at its end
-class TestFolder {
- private:
-  std::filesystem::path path_ =
-      std::filesystem::temp_directory_path() / ("stilltracking-" + project::create_identifier());
-
- public:
-  TestFolder() {
-    std::filesystem::create_directory(path_);
-  }
-  TestFolder(const TestFolder&) = delete;
-  TestFolder& operator=(const TestFolder&) = delete;
-  TestFolder(TestFolder&&) = delete;
-  TestFolder& operator=(TestFolder&&) = delete;
-  ~TestFolder() {
-    std::error_code ignored;
-    std::filesystem::remove_all(path_, ignored);
-  }
-
-  std::filesystem::path file(const std::string& name) const {
-    return path_ / name;
-  }
-};
-
-void write_text(const std::filesystem::path& path, const std::string& text) {
-  std::ofstream(path) << text;
-}
-
-std::string read_text(const std::filesystem::path& path) {
-  std::ifstream file(path);
-  return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
-}
 
 // the text of the loaded project, or the code of the refusal
 std::string load_outcome(const std::filesystem::path& path) {
