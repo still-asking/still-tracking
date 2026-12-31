@@ -33,6 +33,7 @@
 #include "project/project.hpp"
 #include "project/project_json.hpp"
 #include "stilltracking/messages.hpp"
+#include "test_drivers.hpp"
 #include "test_folder.hpp"
 
 namespace graph = stilltracking::graph;
@@ -44,8 +45,10 @@ namespace {
 
 // a source connected to the operator "first", and an operator "second" that is not connected
 project::Project test_project() {
-  const project::Source source = {
-      .id = "source", .name = "Source", .model = {.program = "driver-sim", .key = "sim-targets"}};
+  const project::Source source = {.id = "source",
+                                  .name = "Source",
+                                  .model = {.program = "driver-sim", .key = "sim-detector"},
+                                  .settings = {{"speed", 0.0}, {"rate", 1.0}}};
   const graph::Settings settings = {{"x", 0.0}, {"y", 0.0}, {"z", 0.0}};
   const project::Operator first = {
       .id = "first", .name = "First", .type = "translate", .settings = settings};
@@ -67,13 +70,20 @@ project::Graphs graphs_of(const project::Project& to_build) {
 
 constexpr project::CanvasPosition canvas{.x = 320, .y = 140};
 
+// half a turn around the vertical axis
+constexpr project::Pose pose{.position = {1, 2, 3}, .rotation = {0, 0, 1, 0}};
+
 // a running project, and what the commands of a test need to read
 struct Fixture {
   TestFolder folder;
   std::filesystem::path path = folder.file("project.json");
   std::vector<std::uint64_t> notified;
+  project::DeviceModel detector{.program = "driver-sim", .key = "sim-detector"};
   project::RunningProject running{
-      {.path = path, .project = test_project(), .graphs = graphs_of(test_project())},
+      {.path = path,
+       .project = test_project(),
+       .graphs = graphs_of(test_project()),
+       .drivers = test_drivers()},
       [this](const project::Project& changed) { notified.push_back(changed.revision); }};
 
   project::Answer accepted(const project::Change& change) {
@@ -137,17 +147,68 @@ TEST_CASE_METHOD(Fixture, "add operator gives its identifier and saves its defau
   CHECK(added.settings == graph::Settings{{"x", 0.0}, {"y", 0.0}, {"z", 0.0}});
 }
 
-TEST_CASE_METHOD(Fixture, "rename operator changes its name") {
-  CHECK(accepted(project::RenameOperator{.id = "first", .name = "Renamed"}).revision == 1);
-  CHECK(space().operators.at(0).name == "Renamed");
+TEST_CASE_METHOD(Fixture, "add source gives its identifier and saves its default settings") {
+  const auto answer = accepted(
+      project::AddSource{.space = "space", .name = "Added", .model = detector, .canvas = canvas});
+
+  CHECK(answer.revision == 1);
+  REQUIRE(space().sources.size() == 2);
+  const auto added = space().sources.back();
+  CHECK(added.id == answer.created_id);
+  CHECK_FALSE(added.id.empty());
+  CHECK(added.name == "Added");
+  CHECK(added.model.key == "sim-detector");
+  CHECK(added.canvas == canvas);
+  CHECK(added.settings == graph::Settings{{"speed", 0.0}, {"rate", 1.0}});
+  CHECK_FALSE(added.pose.has_value());
 }
 
-TEST_CASE_METHOD(Fixture, "remove operator also removes its connections") {
-  CHECK(accepted(project::RemoveOperator{.id = "first"}).revision == 1);
+TEST_CASE_METHOD(Fixture, "added source can be connected") {
+  const auto id =
+      accepted(project::AddSource{
+                   .space = "space", .name = "Added", .model = detector, .canvas = canvas})
+          .created_id;
+
+  CHECK(accepted(project::Connect{{.from = id, .to = "second"}}).revision == 2);
+  CHECK(space().connections.back().from == id);
+}
+
+TEST_CASE_METHOD(Fixture, "place source saves its position") {
+  CHECK(accepted(project::PlaceSource{.id = "source", .pose = pose}).revision == 1);
+
+  const auto saved = space().sources.at(0).pose.value_or(project::Pose{});
+  CHECK(saved.position == pose.position);
+  CHECK(saved.rotation == pose.rotation);
+}
+
+TEST_CASE_METHOD(Fixture, "rename node changes the name of an operator or a source") {
+  CHECK(accepted(project::RenameNode{.id = "first", .name = "Renamed"}).revision == 1);
+  CHECK(accepted(project::RenameNode{.id = "source", .name = "Renamed too"}).revision == 2);
+
+  CHECK(space().operators.at(0).name == "Renamed");
+  CHECK(space().sources.at(0).name == "Renamed too");
+}
+
+TEST_CASE_METHOD(Fixture, "remove node of an operator also removes its connections") {
+  CHECK(accepted(project::RemoveNode{.id = "first"}).revision == 1);
 
   REQUIRE(space().operators.size() == 1);
   CHECK(space().operators.front().id == "second");
   CHECK(space().connections.empty());
+}
+
+TEST_CASE_METHOD(Fixture, "remove node of a source also removes its connections") {
+  CHECK(accepted(project::RemoveNode{.id = "source"}).revision == 1);
+
+  CHECK(space().sources.empty());
+  CHECK(space().operators.size() == 2);
+  CHECK(space().connections.empty());
+}
+
+TEST_CASE_METHOD(Fixture, "changed setting of a source is saved and the others are kept") {
+  CHECK(accepted(project::ChangeSettings{.id = "source", .settings = {{"speed", 1.0}}}).revision ==
+        1);
+  CHECK(space().sources.at(0).settings == graph::Settings{{"speed", 1.0}, {"rate", 1.0}});
 }
 
 TEST_CASE_METHOD(Fixture, "connect adds the connection") {
@@ -172,9 +233,9 @@ TEST_CASE_METHOD(Fixture, "rename project changes its name") {
   CHECK(running.project().name == "Renamed");
 }
 
-TEST_CASE_METHOD(Fixture, "move box changes the position of an operator or a source") {
-  CHECK(accepted(project::MoveBox{.id = "first", .canvas = canvas}).revision == 1);
-  CHECK(accepted(project::MoveBox{.id = "source", .canvas = canvas}).revision == 2);
+TEST_CASE_METHOD(Fixture, "move node changes the position of an operator or a source") {
+  CHECK(accepted(project::MoveNode{.id = "first", .canvas = canvas}).revision == 1);
+  CHECK(accepted(project::MoveNode{.id = "source", .canvas = canvas}).revision == 2);
 
   CHECK(space().operators.at(0).canvas == canvas);
   CHECK(space().sources.at(0).canvas == canvas);
@@ -220,10 +281,9 @@ TEST_CASE_METHOD(Fixture, "refused command gives the reason and changes nothing"
   CHECK(refused(project::AddOperator{
             .space = "unknown", .type = "translate", .name = "Third", .canvas = canvas}) ==
         "unknown_space space");
-  CHECK(refused(project::RenameOperator{.id = "unknown", .name = "Renamed"}) ==
-        "unknown_operator id");
-  CHECK(refused(project::RemoveOperator{.id = "unknown"}) == "unknown_operator id");
-  CHECK(refused(project::MoveBox{.id = "unknown", .canvas = canvas}) == "unknown_operator id");
+  CHECK(refused(project::RenameNode{.id = "unknown", .name = "Renamed"}) == "unknown_operator id");
+  CHECK(refused(project::RemoveNode{.id = "unknown"}) == "unknown_operator id");
+  CHECK(refused(project::MoveNode{.id = "unknown", .canvas = canvas}) == "unknown_operator id");
   // one value is right and the other is wrong
   CHECK(refused(project::ChangeSettings{.id = "first", .settings = {{"x", 1.0}, {"y", true}}}) ==
         "wrong_type y");
@@ -235,6 +295,34 @@ TEST_CASE_METHOD(Fixture, "refused command gives the reason and changes nothing"
   CHECK(project::write(running.project()) == before);
   CHECK(read_text(path) == before);
   CHECK(notified == notified_before);
+}
+
+TEST_CASE_METHOD(Fixture, "refused command on a source gives the reason and changes nothing") {
+  const std::string before = project::write(running.project());
+
+  const project::AddSource valid{
+      .space = "space", .name = "Added", .model = detector, .canvas = canvas};
+  auto change = valid;
+  change.space = "unknown";
+  CHECK(refused(change) == "unknown_space space");
+  change = valid;
+  change.model.program = "unknown";
+  CHECK(refused(change) == "unknown_driver model/program");
+  change = valid;
+  change.model.key = "unknown";
+  CHECK(refused(change) == "unknown_model model/key");
+  change = valid;
+  change.type = graph::DataType::targets;
+  CHECK(refused(change) == "unknown_stream type");
+
+  CHECK(refused(project::ChangeSettings{.id = "source", .settings = {{"speed", true}}}) ==
+        "wrong_type speed");
+  CHECK(refused(project::PlaceSource{.id = "source", .pose = {.rotation = {0, 0, 0, 2}}}) ==
+        "invalid_rotation pose/rotation");
+  CHECK(refused(project::PlaceSource{.id = "first", .pose = pose}) == "unknown_source id");
+
+  CHECK(project::write(running.project()) == before);
+  CHECK(notified.empty());
 }
 
 TEST_CASE_METHOD(Fixture, "command saves the project and notifies its new revision") {

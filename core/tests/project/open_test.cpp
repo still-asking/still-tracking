@@ -14,6 +14,7 @@
 #include "project/command.hpp"
 #include "project/project_json.hpp"
 #include "project/running_project.hpp"
+#include "test_drivers.hpp"
 #include "test_folder.hpp"
 
 namespace graph = stilltracking::graph;
@@ -23,7 +24,7 @@ TEST_CASE("open with no file creates and saves a new project") {
   const TestFolder folder;
   const auto path = folder.file("project.json");
 
-  const auto opened = project::open_project(path);
+  const auto opened = project::open_project(path, test_drivers());
 
   CHECK_FALSE(opened.problem.has_value());
   CHECK(opened.graphs.size() == 1);
@@ -45,7 +46,7 @@ TEST_CASE("open with a file that cannot be used refuses every command and keeps 
   const auto path = folder.file("project.json");
   write_text(path, text);
 
-  project::RunningProject running(project::open_project(path));
+  project::RunningProject running(project::open_project(path, test_drivers()));
   const auto result =
       running.execute({.revision = 0, .change = project::RenameProject{.name = "Renamed"}}, "test");
 
@@ -53,4 +54,33 @@ TEST_CASE("open with a file that cannot be used refuses every command and keeps 
   REQUIRE(refusal != nullptr);
   CHECK(refusal->code == "project_not_loaded");
   CHECK(read_text(path) == text);
+}
+
+TEST_CASE("open refuses a source that does not fit its driver and says where") {
+  const auto [model, speed, code, field] =
+      GENERATE(table<std::string, std::string, std::string, std::string>({
+          {"unknown", "1", "unknown_model", "/spaces/0/sources/0/model/key"},
+          {"sim-detector", "true", "wrong_type", "/spaces/0/sources/0/settings/speed"},
+      }));
+  const TestFolder folder;
+  const auto path = folder.file("project.json");
+  write_text(path, R"({
+    "format": 1, "revision": 0, "id": "project", "name": "Test project",
+    "spaces": [{
+      "id": "space", "name": "Space",
+      "sources": [{
+        "id": "source", "name": "Source", "type": "detections", "canvas": { "x": 0, "y": 0 },
+        "model": { "program": "driver-sim", "key": ")" +
+                       model + R"(" },
+        "settings": { "speed": )" +
+                       speed + R"( }
+      }]
+    }]
+  })");
+
+  const auto opened = project::open_project(path, test_drivers());
+
+  const auto problem = opened.problem.value_or(graph::Refusal{});
+  CHECK(problem.code == code);
+  CHECK(problem.field == field);
 }

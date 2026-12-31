@@ -140,15 +140,6 @@ Project read_project(const Field& field) {
 
 // ---- writing ----
 
-std::string_view data_type_name(graph::DataType type) {
-  for (const auto& [name, known_type] : data_types) {
-    if (known_type == type) {
-      return name;
-    }
-  }
-  throw std::logic_error("this type of data has no name in the project file");
-}
-
 // a whole number is written 25 and not 25.0.
 Json number_to_json(double number) {
   constexpr double largest_exact = 9007199254740992;  // 2^53, far below the limit
@@ -193,25 +184,6 @@ Json write_region(const Region& region) {
   return json;
 }
 
-Json write_source(const Source& source) {
-  Json json = {{"id", source.id}, {"name", source.name}};
-  add_text_if_any(json, "comment", source.comment);
-  json["type"] = data_type_name(source.type);
-  json["canvas"] = write_canvas(source.canvas);
-  json["model"] = {{"program", source.model.program}, {"key", source.model.key}};
-  if (source.pose) {
-    json["pose"] = {{"position", numbers_to_json(source.pose->position)},
-                    {"rotation", numbers_to_json(source.pose->rotation)}};
-  }
-  if (source.device) {
-    json["device"] = {{"program", source.device->program},
-                      {"key", source.device->key},
-                      {"stream", source.device->stream}};
-  }
-  add_settings_if_any(json, source.settings);
-  return json;
-}
-
 Json write_space(const Space& space) {
   Json json = {{"id", space.id}, {"name", space.name}};
   add_text_if_any(json, "comment", space.comment);
@@ -223,6 +195,15 @@ Json write_space(const Space& space) {
 }
 
 }  // namespace
+
+std::string_view data_type_name(graph::DataType type) {
+  for (const auto& [name, known_type] : data_types) {
+    if (known_type == type) {
+      return name;
+    }
+  }
+  throw std::logic_error("this type of data has no name in the project file");
+}
 
 std::variant<Project, graph::Refusal> read(std::string_view text) {
   return json::read_document(text, read_project);
@@ -244,6 +225,29 @@ Json write_settings(const graph::Settings& settings) {
 
 Json write_canvas(const CanvasPosition& canvas) {
   return {{"x", number_to_json(canvas.x)}, {"y", number_to_json(canvas.y)}};
+}
+
+Json write_pose(const Pose& pose) {
+  return {{"position", numbers_to_json(pose.position)},
+          {"rotation", numbers_to_json(pose.rotation)}};
+}
+
+Json write_source(const Source& source) {
+  Json json = {{"id", source.id}, {"name", source.name}};
+  add_text_if_any(json, "comment", source.comment);
+  json["type"] = data_type_name(source.type);
+  json["canvas"] = write_canvas(source.canvas);
+  json["model"] = {{"program", source.model.program}, {"key", source.model.key}};
+  if (source.pose) {
+    json["pose"] = write_pose(*source.pose);
+  }
+  if (source.device) {
+    json["device"] = {{"program", source.device->program},
+                      {"key", source.device->key},
+                      {"stream", source.device->stream}};
+  }
+  add_settings_if_any(json, source.settings);
+  return json;
 }
 
 Json write_operator(const Operator& op) {

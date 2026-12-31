@@ -36,12 +36,36 @@ std::optional<graph::Refusal> edit(
   return refusal;
 }
 
+// the name of a node in the log
+std::string kind_of(const Operator& /*op*/) {
+  return "operator";
+}
+
+std::string kind_of(const Source& /*source*/) {
+  return "source";
+}
+
+Json write_node(const Operator& op) {
+  return write_operator(op);
+}
+
+Json write_node(const Source& source) {
+  return write_source(source);
+}
+
+graph::Refusal unknown_space(const std::string& id) {
+  return graph::Refusal{.code = "unknown_space",
+                        .message = std::format("space '{}' could not be found", id),
+                        .field = "space"};
+}
+
 }  // namespace
 
 RunningProject::RunningProject(OpenedProject opened, std::function<void(const Project&)> on_change)
     : path_(std::move(opened.path)),
       problem_(std::move(opened.problem)),
       on_change_(std::move(on_change)),
+      drivers_(std::move(opened.drivers)),
       project_(std::move(opened.project)) {
   for (auto& [space, built] : opened.graphs) {
     schedulers_[space].edit([&](graph::Graph& graph) { graph = std::move(built); });
@@ -106,26 +130,36 @@ std::variant<RunningProject::FoundOperator, graph::Refusal> RunningProject::find
                         .field = field};
 }
 
-CanvasPosition* RunningProject::find_canvas(const std::string& id) {
+std::variant<RunningProject::FoundNode, graph::Refusal> RunningProject::find_node(
+    const std::string& id) {
   for (auto& space : project_.spaces) {
     const auto op = std::ranges::find(space.operators, id, &Operator::id);
     if (op != space.operators.end()) {
-      return &op->canvas;
+      return FoundNode{.space = &space, .node = &*op};
     }
     const auto source = std::ranges::find(space.sources, id, &Source::id);
     if (source != space.sources.end()) {
-      return &source->canvas;
+      return FoundNode{.space = &space, .node = &*source};
     }
   }
-  return nullptr;
+  return graph::Refusal{.code = "unknown_operator",
+                        .message = std::format("operator or source '{}' could not be found", id),
+                        .field = "id"};
+}
+
+std::vector<graph::SettingDescription> RunningProject::settings_of(const Operator& op) const {
+  return operators::settings_of(op.type);
+}
+
+std::vector<graph::SettingDescription> RunningProject::settings_of(const Source& source) const {
+  const auto* model = find_model(drivers_, source.model);
+  return model == nullptr ? std::vector<graph::SettingDescription>{} : model->settings;
 }
 
 RunningProject::ApplyResult RunningProject::apply(const AddOperator& change) {
   const auto space = std::ranges::find(project_.spaces, change.space, &Space::id);
   if (space == project_.spaces.end()) {
-    return graph::Refusal{.code = "unknown_space",
-                          .message = std::format("space '{}' could not be found", change.space),
-                          .field = "space"};
+    return unknown_space(change.space);
   }
 
   const Operator op{.id = create_identifier(),
@@ -149,32 +183,84 @@ RunningProject::ApplyResult RunningProject::apply(const AddOperator& change) {
       .log = {{"change", "add_operator"}, {"operator", op.id}, {"value", write_operator(op)}}};
 }
 
-RunningProject::ApplyResult RunningProject::apply(const RenameOperator& change) {
-  auto found = find_operator(change.id, "id");
-  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
-    return std::move(*refusal);
+RunningProject::ApplyResult RunningProject::apply(const AddSource& change) {
+  const auto space = std::ranges::find(project_.spaces, change.space, &Space::id);
+  if (space == project_.spaces.end()) {
+    return unknown_space(change.space);
   }
-  auto& op = *std::get<FoundOperator>(found).op;
-  const std::string previous = std::exchange(op.name, change.name);
-  return Applied{.log = {{"change", "rename_operator"},
-                         {"operator", op.id},
-                         {"previous", previous},
-                         {"value", op.name}}};
+
+  Source source{.id = create_identifier(),
+                .name = change.name,
+                .type = change.type,
+                .canvas = change.canvas,
+                .model = change.model};
+  source.settings = graph::default_settings(settings_of(source));
+  if (auto refusal = check_source(source, drivers_)) {
+    return *std::move(refusal);
+  }
+  if (auto refusal = edit(schedulers_.at(space->id), [&](graph::Graph& graph) {
+        return graph.add(source.id, create_source_node(source));
+      })) {
+    return *std::move(refusal);
+  }
+
+  space->sources.push_back(source);
+  return Applied{
+      .created_id = source.id,
+      .log = {{"change", "add_source"}, {"source", source.id}, {"value", write_source(source)}}};
 }
 
-RunningProject::ApplyResult RunningProject::apply(const RemoveOperator& change) {
-  auto found = find_operator(change.id, "id");
+RunningProject::ApplyResult RunningProject::apply(const PlaceSource& change) {
+  auto found = find_node(change.id);
+  const auto* found_node = std::get_if<FoundNode>(&found);
+  auto* const* source = found_node == nullptr ? nullptr : std::get_if<Source*>(&found_node->node);
+  if (source == nullptr) {
+    return graph::Refusal{.code = "unknown_source",
+                          .message = std::format("source '{}' could not be found", change.id),
+                          .field = "id"};
+  }
+  if (auto refusal = check_pose(change.pose)) {
+    return *std::move(refusal);
+  }
+
+  const auto previous = std::exchange((*source)->pose, change.pose);
+  return Applied{.log = {{"change", "place_source"},
+                         {"source", change.id},
+                         {"previous", previous ? write_pose(*previous) : Json()},
+                         {"value", write_pose(change.pose)}}};
+}
+
+RunningProject::ApplyResult RunningProject::apply(const RenameNode& change) {
+  auto found = find_node(change.id);
   if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
     return std::move(*refusal);
   }
-  const auto& [found_space, op] = std::get<FoundOperator>(found);
+  return std::visit(
+      [&](auto* node) {
+        const std::string previous = std::exchange(node->name, change.name);
+        return Applied{.log = {{"change", "rename_node"},
+                               {kind_of(*node), node->id},
+                               {"previous", previous},
+                               {"value", node->name}}};
+      },
+      std::get<FoundNode>(found).node);
+}
+
+RunningProject::ApplyResult RunningProject::apply(const RemoveNode& change) {
+  auto found = find_node(change.id);
+  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
+    return std::move(*refusal);
+  }
+  const auto& [found_space, found_node] = std::get<FoundNode>(found);
   auto& space = *found_space;
   if (auto refusal = edit(schedulers_.at(space.id),
                           [&](graph::Graph& graph) { return graph.remove(change.id); })) {
     return *std::move(refusal);
   }
 
-  Json previous = {{"operator", write_operator(*op)}, {"connections", Json::array()}};
+  const std::string kind = std::visit([](auto* node) { return kind_of(*node); }, found_node);
+  Json previous = {{kind, std::visit([](auto* node) { return write_node(*node); }, found_node)},
+                   {"connections", Json::array()}};
   std::erase_if(space.connections, [&](const Connection& connection) {
     const bool connected = connection.from == change.id || connection.to == change.id;
     if (connected) {
@@ -182,9 +268,26 @@ RunningProject::ApplyResult RunningProject::apply(const RemoveOperator& change) 
     }
     return connected;
   });
-  std::erase_if(space.operators, [&](const Operator& other) { return other.id == change.id; });
-  return Applied{
-      .log = {{"change", "remove_operator"}, {"operator", change.id}, {"previous", previous}}};
+  // an identifier is unique, so only one of the two lists has it
+  std::erase_if(space.operators, [&](const Operator& op) { return op.id == change.id; });
+  std::erase_if(space.sources, [&](const Source& source) { return source.id == change.id; });
+  return Applied{.log = {{"change", "remove_node"}, {kind, change.id}, {"previous", previous}}};
+}
+
+RunningProject::ApplyResult RunningProject::apply(const MoveNode& change) {
+  auto found = find_node(change.id);
+  if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
+    return std::move(*refusal);
+  }
+  return std::visit(
+      [&](auto* node) {
+        const auto previous = std::exchange(node->canvas, change.canvas);
+        return Applied{.log = {{"change", "move_node"},
+                               {kind_of(*node), node->id},
+                               {"previous", write_canvas(previous)},
+                               {"value", write_canvas(node->canvas)}}};
+      },
+      std::get<FoundNode>(found).node);
 }
 
 RunningProject::ApplyResult RunningProject::apply(const Connect& change) {
@@ -240,51 +343,42 @@ RunningProject::ApplyResult RunningProject::apply(const Disconnect& change) {
 }
 
 RunningProject::ApplyResult RunningProject::apply(const ChangeSettings& change) {
-  auto found = find_operator(change.id, "id");
+  auto found = find_node(change.id);
   if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
     return std::move(*refusal);
   }
-  const auto& [space, op] = std::get<FoundOperator>(found);
-  const auto descriptions = operators::settings_of(op->type);
-  if (auto refusal = graph::check_settings(descriptions, change.settings)) {
-    return *std::move(refusal);
-  }
+  auto& scheduler = schedulers_.at(std::get<FoundNode>(found).space->id);
+  return std::visit(
+      [&](auto* node) -> ApplyResult {
+        const auto descriptions = settings_of(*node);
+        if (auto refusal = graph::check_settings(descriptions, change.settings)) {
+          return *std::move(refusal);
+        }
 
-  // merge only adds the settings that are missing
-  graph::Settings previous = op->settings;
-  previous.merge(graph::default_settings(descriptions));
-  graph::Settings settings = change.settings;
-  settings.insert(previous.begin(), previous.end());
-  schedulers_.at(space->id).change_settings(op->id, settings);
-  op->settings = std::move(settings);
+        // merge only adds the settings that are missing
+        graph::Settings previous = node->settings;
+        previous.merge(graph::default_settings(descriptions));
+        graph::Settings settings = change.settings;
+        settings.insert(previous.begin(), previous.end());
+        // does nothing for a source, because nothing runs for it in the graph
+        scheduler.change_settings(node->id, settings);
+        node->settings = std::move(settings);
 
-  std::erase_if(previous,
-                [&](const auto& setting) { return !change.settings.contains(setting.first); });
-  return Applied{.log = {{"change", "change_settings"},
-                         {"operator", op->id},
-                         {"previous", write_settings(previous)},
-                         {"value", write_settings(change.settings)}}};
+        std::erase_if(previous, [&](const auto& setting) {
+          return !change.settings.contains(setting.first);
+        });
+        return Applied{.log = {{"change", "change_settings"},
+                               {kind_of(*node), node->id},
+                               {"previous", write_settings(previous)},
+                               {"value", write_settings(change.settings)}}};
+      },
+      std::get<FoundNode>(found).node);
 }
 
 RunningProject::ApplyResult RunningProject::apply(const RenameProject& change) {
   const std::string previous = std::exchange(project_.name, change.name);
   return Applied{
       .log = {{"change", "rename_project"}, {"previous", previous}, {"value", project_.name}}};
-}
-
-RunningProject::ApplyResult RunningProject::apply(const MoveBox& change) {
-  auto* canvas = find_canvas(change.id);
-  if (canvas == nullptr) {
-    return graph::Refusal{
-        .code = "unknown_operator",
-        .message = std::format("operator or source '{}' could not be found", change.id),
-        .field = "id"};
-  }
-  const auto previous = std::exchange(*canvas, change.canvas);
-  return Applied{.log = {{"change", "move_box"},
-                         {"box", change.id},
-                         {"previous", write_canvas(previous)},
-                         {"value", write_canvas(*canvas)}}};
 }
 
 }  // namespace stilltracking::project

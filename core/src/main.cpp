@@ -10,11 +10,13 @@
 #include <filesystem>
 #include <iostream>
 #include <span>
+#include <stilltracking/driver_description.hpp>
 #include <stilltracking/log.hpp>
 
 #include "project/open.hpp"
 #include "project/running_project.hpp"
 
+namespace driver = stilltracking::driver;
 namespace logging = stilltracking::logging;
 namespace project = stilltracking::project;
 
@@ -35,7 +37,7 @@ sigset_t block_stop_signals() {
 }
 }  // namespace
 
-// the first argument is the project file
+// the first argument is the project file, and the second is the folder of the drivers
 int main(int argc, char** argv) {
   try {
     const sigset_t stop_signals = block_stop_signals();
@@ -44,7 +46,10 @@ int main(int argc, char** argv) {
 
     const std::span arguments(argv, static_cast<std::size_t>(argc));
     const std::filesystem::path path = arguments.size() > 1 ? arguments[1] : "project.json";
-    const project::RunningProject running(project::open_project(std::filesystem::absolute(path)));
+    const std::filesystem::path drivers = arguments.size() > 2 ? arguments[2] : "drivers";
+    const project::RunningProject running(
+        project::open_project(std::filesystem::absolute(path),
+                              driver::load_descriptions(std::filesystem::absolute(drivers))));
 
     int signal = 0;
     sigwait(&stop_signals, &signal);

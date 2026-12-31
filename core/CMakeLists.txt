@@ -32,9 +32,10 @@ add_library(stilltracking-project STATIC
   src/project/open.cpp
   src/project/project_file.cpp
   src/project/project_json.cpp
-  src/project/running_project.cpp)
+  src/project/running_project.cpp
+  src/project/source.cpp)
 target_link_libraries(stilltracking-project
-  PUBLIC stilltracking-graph stilltracking-log nlohmann_json::nlohmann_json
+  PUBLIC stilltracking-driver stilltracking-graph stilltracking-log nlohmann_json::nlohmann_json
   PRIVATE stilltracking-operators nanoid::nanoid)
 
 add_subdirectory(tests)

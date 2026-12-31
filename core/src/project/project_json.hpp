@@ -11,6 +11,7 @@
 #include <variant>
 
 #include "graph/graph.hpp"
+#include "graph/message.hpp"
 #include "graph/setting.hpp"
 #include "project/project.hpp"
 
@@ -22,6 +23,11 @@ std::string write(const Project& project);
 
 using json::Json;
 
+// the name of a type of data in the file
+std::string_view data_type_name(graph::DataType type);
+
+Json write_pose(const Pose& pose);
+Json write_source(const Source& source);
 Json write_operator(const Operator& op);
 Json write_connection(const Connection& connection);
 Json write_settings(const graph::Settings& settings);

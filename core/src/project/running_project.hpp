@@ -13,13 +13,16 @@
 #include <stilltracking/log.hpp>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "graph/live_scheduler.hpp"
 #include "graph/operator.hpp"
 #include "graph/refusal.hpp"
+#include "graph/setting.hpp"
 #include "project/command.hpp"
 #include "project/open.hpp"
 #include "project/project.hpp"
+#include "project/source.hpp"
 
 namespace stilltracking::project {
 
@@ -28,6 +31,11 @@ class RunningProject {
   struct FoundOperator {
     Space* space = nullptr;
     Operator* op = nullptr;
+  };
+
+  struct FoundNode {
+    Space* space = nullptr;
+    std::variant<Operator*, Source*> node;
   };
 
   struct Applied {
@@ -40,23 +48,28 @@ class RunningProject {
   std::filesystem::path path_;
   std::optional<graph::Refusal> problem_;
   std::function<void(const Project&)> on_change_;
+  Drivers drivers_;
   Project project_;
   // one per space. this list never changes, so it is read without the mutex
   std::map<std::string, graph::LiveScheduler> schedulers_;
 
   std::variant<FoundOperator, graph::Refusal> find_operator(const std::string& id,
                                                             const std::string& field);
-  CanvasPosition* find_canvas(const std::string& id);
+  std::variant<FoundNode, graph::Refusal> find_node(const std::string& id);
+  std::vector<graph::SettingDescription> settings_of(const Operator& op) const;
+  std::vector<graph::SettingDescription> settings_of(const Source& source) const;
 
   // each one changes the running graph first, because it can refuse, and then the project
   ApplyResult apply(const AddOperator& change);
-  ApplyResult apply(const RenameOperator& change);
-  ApplyResult apply(const RemoveOperator& change);
+  ApplyResult apply(const AddSource& change);
+  ApplyResult apply(const PlaceSource& change);
+  ApplyResult apply(const RenameNode& change);
+  ApplyResult apply(const RemoveNode& change);
+  ApplyResult apply(const MoveNode& change);
   ApplyResult apply(const Connect& change);
   ApplyResult apply(const Disconnect& change);
   ApplyResult apply(const ChangeSettings& change);
   ApplyResult apply(const RenameProject& change);
-  ApplyResult apply(const MoveBox& change);
 
  public:
   // on_change receives each new revision, in order. it must not call this object

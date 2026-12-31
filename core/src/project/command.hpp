@@ -10,6 +10,7 @@
 #include <string>
 #include <variant>
 
+#include "graph/message.hpp"
 #include "graph/refusal.hpp"
 #include "graph/setting.hpp"
 #include "project/project.hpp"
@@ -23,13 +24,33 @@ struct AddOperator {
   CanvasPosition canvas;
 };
 
-struct RenameOperator {
+// it has no position in the space until PlaceSource gives one
+struct AddSource {
+  std::string space;
+  std::string name;
+  DeviceModel model;
+  graph::DataType type = graph::DataType::detections;  // one of the streams of the model
+  CanvasPosition canvas;
+};
+
+struct PlaceSource {
+  std::string id;
+  Pose pose;
+};
+
+// a node is an operator or a source, like in the graph
+struct RenameNode {
   std::string id;
   std::string name;
 };
 
-struct RemoveOperator {
+struct RemoveNode {
   std::string id;
+};
+
+struct MoveNode {
+  std::string id;
+  CanvasPosition canvas;
 };
 
 struct Connect {
@@ -40,6 +61,7 @@ struct Disconnect {
   Connection connection;
 };
 
+// of an operator or a source
 struct ChangeSettings {
   std::string id;
   graph::Settings settings;  // only the values that change
@@ -49,14 +71,8 @@ struct RenameProject {
   std::string name;
 };
 
-// the box of an operator or a source
-struct MoveBox {
-  std::string id;
-  CanvasPosition canvas;
-};
-
-using Change = std::variant<AddOperator, RenameOperator, RemoveOperator, Connect, Disconnect,
-                            ChangeSettings, RenameProject, MoveBox>;
+using Change = std::variant<AddOperator, AddSource, PlaceSource, RenameNode, RemoveNode, MoveNode,
+                            Connect, Disconnect, ChangeSettings, RenameProject>;
 
 struct Command {
   std::uint64_t revision = 0;  // the one it was based on

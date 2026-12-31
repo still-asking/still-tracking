@@ -20,6 +20,9 @@ using Graphs = std::map<std::string, graph::Graph>;
 
 std::variant<Graphs, graph::Refusal> build_graphs(const Project& project);
 
+// a source has nothing to run: its data comes from a driver
+graph::Node create_source_node(const Source& source);
+
 std::variant<graph::Node, graph::Refusal> create_node(const Operator& op);
 
 std::variant<graph::Connection, graph::Refusal> fill_ports(const graph::Graph& graph,

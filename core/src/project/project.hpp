@@ -23,7 +23,7 @@ struct Pose {
   std::array<double, 4> rotation = {0, 0, 0, 1};  // quaternion x, y, z, w
 };
 
-// the top left corner of a box in the graph editor, in pixels at 100% zoom. y goes down
+// the top left corner of a node in the graph editor, in pixels at 100% zoom. y goes down
 struct CanvasPosition {
   double x = 0;
   double y = 0;
