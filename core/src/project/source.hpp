@@ -5,19 +5,15 @@
 
 #pragma once
 
-#include <map>
 #include <optional>
 #include <stilltracking/driver_description.hpp>
-#include <string>
 
 #include "graph/refusal.hpp"
 #include "project/project.hpp"
 
 namespace stilltracking::project {
 
-using Drivers = std::map<std::string, driver::DriverDescription>;
-
-const driver::ModelDescription* find_model(const Drivers& drivers, const DeviceModel& model);
+using driver::Drivers;
 
 std::optional<graph::Refusal> check_pose(const Pose& pose);
 

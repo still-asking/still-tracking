@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2026 Still Asking SAS
+// SPDX-FileContributor: Nicolas Désilles
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
+
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <stilltracking/refusal.hpp>
+#include <thread>
+
+#include "config/config.hpp"
+#include "config/driver_key.hpp"
+#include "devices/connected_devices.hpp"
+
+namespace httplib {
+class Server;
+namespace ws {
+class WebSocket;
+}
+}  // namespace httplib
+
+namespace stilltracking::devices {
+
+// each connection has its own thread
+class DriverServer {
+ private:
+  config::Address address_;
+  config::DriverKey key_;
+  ConnectedDevices& devices_;
+  std::unique_ptr<httplib::Server> server_;
+  std::thread thread_;
+
+  void serve(httplib::ws::WebSocket& socket);
+  // the devices of the driver are in the list from here, unless it is refused
+  std::variant<driver::ConnectRequest, Refusal> accept(httplib::ws::WebSocket& socket);
+
+ public:
+  // devices must live longer than this object
+  DriverServer(config::Address address, config::DriverKey key, ConnectedDevices& devices);
+  DriverServer(const DriverServer&) = delete;
+  DriverServer& operator=(const DriverServer&) = delete;
+  DriverServer(DriverServer&&) = delete;
+  DriverServer& operator=(DriverServer&&) = delete;
+  ~DriverServer();
+
+  // returns once drivers can connect. with port 0, the system picks a free one
+  std::optional<Refusal> start();
+  std::uint16_t port() const {
+    return address_.port;
+  }
+};
+
+}  // namespace stilltracking::devices

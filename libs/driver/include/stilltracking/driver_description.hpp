@@ -37,8 +37,18 @@ struct DriverDescription {
   std::vector<ModelDescription> models = {};
 };
 
+struct DeviceModel {
+  std::string program;
+  std::string key;
+};
+
+// by program
+using Drivers = std::map<std::string, DriverDescription>;
+
+const ModelDescription* find_model(const Drivers& drivers, const DeviceModel& model);
+
 std::variant<DriverDescription, Refusal> read_description(std::string_view text);
 
-std::map<std::string, DriverDescription> load_descriptions(const std::filesystem::path& folder);
+Drivers load_descriptions(const std::filesystem::path& folder);
 
 }  // namespace stilltracking::driver

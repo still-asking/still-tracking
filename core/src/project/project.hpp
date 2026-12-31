@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <stilltracking/driver_description.hpp>
 #include <string>
 #include <vector>
 
@@ -37,10 +38,7 @@ struct Region {
   std::string comment = {};
 };
 
-struct DeviceModel {
-  std::string program;
-  std::string key;
-};
+using driver::DeviceModel;
 
 // the physical device that fills a source
 struct DeviceLink {

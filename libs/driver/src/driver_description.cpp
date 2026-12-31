@@ -5,6 +5,7 @@
 
 #include "stilltracking/driver_description.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <format>
@@ -122,12 +123,22 @@ std::variant<DriverDescription, Refusal> load_description(const std::filesystem:
 
 }  // namespace
 
+const ModelDescription* find_model(const Drivers& drivers, const DeviceModel& model) {
+  const auto driver = drivers.find(model.program);
+  if (driver == drivers.end()) {
+    return nullptr;
+  }
+  const auto& models = driver->second.models;
+  const auto found = std::ranges::find(models, model.key, &ModelDescription::key);
+  return found == models.end() ? nullptr : &*found;
+}
+
 std::variant<DriverDescription, Refusal> read_description(std::string_view text) {
   return json::read_document(text, read_driver);
 }
 
-std::map<std::string, DriverDescription> load_descriptions(const std::filesystem::path& folder) {
-  std::map<std::string, DriverDescription> drivers;
+Drivers load_descriptions(const std::filesystem::path& folder) {
+  Drivers drivers;
   std::error_code problem;
   for (const auto& entry : std::filesystem::directory_iterator(folder, problem)) {
     const auto path = entry.path() / "driver.json";

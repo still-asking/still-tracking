@@ -14,6 +14,12 @@ target_link_libraries(stilltracking-config-tests
   PRIVATE Catch2::Catch2WithMain stilltracking-config stilltracking-project)
 catch_discover_tests(stilltracking-config-tests TEST_PREFIX "config: ")
 
+add_executable(stilltracking-devices-tests devices/driver_server_test.cpp)
+target_include_directories(stilltracking-devices-tests PRIVATE project)
+target_link_libraries(stilltracking-devices-tests
+  PRIVATE Catch2::Catch2WithMain httplib::httplib stilltracking-devices stilltracking-project)
+catch_discover_tests(stilltracking-devices-tests TEST_PREFIX "devices: ")
+
 add_executable(stilltracking-graph-tests
   graph/graph_test.cpp
   graph/inbox_test.cpp

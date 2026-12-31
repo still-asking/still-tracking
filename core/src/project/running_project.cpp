@@ -164,7 +164,7 @@ std::vector<graph::SettingDescription> RunningProject::settings_of(const Operato
 }
 
 std::vector<graph::SettingDescription> RunningProject::settings_of(const Source& source) const {
-  const auto* model = find_model(drivers_, source.model);
+  const auto* model = driver::find_model(drivers_, source.model);
   return model == nullptr ? std::vector<graph::SettingDescription>{} : model->settings;
 }
 

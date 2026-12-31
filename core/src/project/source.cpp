@@ -15,16 +15,6 @@
 
 namespace stilltracking::project {
 
-const driver::ModelDescription* find_model(const Drivers& drivers, const DeviceModel& model) {
-  const auto driver = drivers.find(model.program);
-  if (driver == drivers.end()) {
-    return nullptr;
-  }
-  const auto& models = driver->second.models;
-  const auto found = std::ranges::find(models, model.key, &driver::ModelDescription::key);
-  return found == models.end() ? nullptr : &*found;
-}
-
 std::optional<graph::Refusal> check_pose(const Pose& pose) {
   double sum = 0;
   for (const double value : pose.rotation) {
@@ -47,7 +37,7 @@ std::optional<graph::Refusal> check_source(const Source& source, const Drivers& 
         .message = std::format("driver '{}' has no description file", source.model.program),
         .field = "model/program"};
   }
-  const auto* model = find_model(drivers, source.model);
+  const auto* model = driver::find_model(drivers, source.model);
   if (model == nullptr) {
     return graph::Refusal{.code = "unknown_model",
                           .message = std::format("driver '{}' has no model '{}'",

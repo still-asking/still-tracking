@@ -17,10 +17,14 @@
 
 #include "config/config.hpp"
 #include "config/driver_key.hpp"
+#include "devices/connected_devices.hpp"
+#include "devices/driver_server.hpp"
 #include "project/open.hpp"
 #include "project/running_project.hpp"
+#include "version.hpp"
 
 namespace config = stilltracking::config;
+namespace devices = stilltracking::devices;
 namespace driver = stilltracking::driver;
 namespace logging = stilltracking::logging;
 namespace project = stilltracking::project;
@@ -54,7 +58,7 @@ int main(int argc, char** argv) {
   try {
     const sigset_t stop_signals = block_stop_signals();
     logging::start(logging::Config{"core", "core-1"});
-    logger.info(started, "core started", {{"version", "0.1.0"}});
+    logger.info(started, "core started", {{"version", stilltracking::core_version}});
 
     const std::span arguments(argv, static_cast<std::size_t>(argc));
     const std::filesystem::path path = arguments.size() > 1 ? arguments[1] : "core.json";
@@ -68,8 +72,14 @@ int main(int argc, char** argv) {
       return stop_with(*refusal, configuration.driver_key);
     }
 
-    const project::RunningProject running(project::open_project(
-        configuration.project, driver::load_descriptions(configuration.drivers)));
+    const auto drivers = driver::load_descriptions(configuration.drivers);
+    const project::RunningProject running(project::open_project(configuration.project, drivers));
+    devices::ConnectedDevices connected_devices(drivers);
+    devices::DriverServer driver_server(configuration.driver_address,
+                                        std::get<config::DriverKey>(key), connected_devices);
+    if (const auto refusal = driver_server.start()) {
+      return stop_with(*refusal, path);
+    }
 
     int signal = 0;
     sigwait(&stop_signals, &signal);
