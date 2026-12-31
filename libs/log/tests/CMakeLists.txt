@@ -11,4 +11,4 @@ add_executable(stilltracking-log-tests log_test.cpp)
 target_link_libraries(stilltracking-log-tests PRIVATE Catch2::Catch2WithMain)
 target_link_libraries(stilltracking-log-tests PRIVATE stilltracking-log)
 
-catch_discover_tests(stilltracking-log-tests)
+catch_discover_tests(stilltracking-log-tests TEST_PREFIX "log: ")

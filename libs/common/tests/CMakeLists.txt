@@ -9,4 +9,4 @@ include(Catch)
 
 add_executable(stilltracking-common-tests setting_test.cpp)
 target_link_libraries(stilltracking-common-tests PRIVATE Catch2::Catch2WithMain stilltracking-common)
-catch_discover_tests(stilltracking-common-tests)
+catch_discover_tests(stilltracking-common-tests TEST_PREFIX "common: ")

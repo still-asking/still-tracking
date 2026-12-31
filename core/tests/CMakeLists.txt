@@ -7,19 +7,30 @@ find_package(Catch2 3 CONFIG REQUIRED)
 
 include(Catch)
 
-add_executable(stilltracking-core-tests
+# one program for each area, so that the name of each test starts with its area
+add_executable(stilltracking-graph-tests
   graph/graph_test.cpp
   graph/inbox_test.cpp
   graph/live_scheduler_test.cpp
-  graph/replay_scheduler_test.cpp
+  graph/replay_scheduler_test.cpp)
+target_link_libraries(stilltracking-graph-tests
+  PRIVATE Catch2::Catch2WithMain stilltracking-operators)
+catch_discover_tests(stilltracking-graph-tests TEST_PREFIX "graph: ")
+
+add_executable(stilltracking-operators-tests
   operators/registry_test.cpp
-  operators/translate_test.cpp
+  operators/translate_test.cpp)
+target_link_libraries(stilltracking-operators-tests
+  PRIVATE Catch2::Catch2WithMain stilltracking-operators)
+catch_discover_tests(stilltracking-operators-tests TEST_PREFIX "operators: ")
+
+add_executable(stilltracking-project-tests
   project/build_test.cpp
   project/create_test.cpp
   project/open_test.cpp
   project/project_file_test.cpp
   project/project_json_test.cpp
   project/running_project_test.cpp)
-target_link_libraries(stilltracking-core-tests
+target_link_libraries(stilltracking-project-tests
   PRIVATE Catch2::Catch2WithMain stilltracking-project)
-catch_discover_tests(stilltracking-core-tests)
+catch_discover_tests(stilltracking-project-tests TEST_PREFIX "project: ")
