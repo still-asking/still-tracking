@@ -20,6 +20,10 @@ add_executable(stilltracking-devices-tests
 target_include_directories(stilltracking-devices-tests PRIVATE project)
 target_link_libraries(stilltracking-devices-tests
   PRIVATE Catch2::Catch2WithMain httplib::httplib stilltracking-project)
+# one test starts the real simulated driver
+add_dependencies(stilltracking-devices-tests stilltracking-driver-sim)
+target_compile_definitions(stilltracking-devices-tests
+  PRIVATE DRIVER_SIM="$<TARGET_FILE:stilltracking-driver-sim>")
 catch_discover_tests(stilltracking-devices-tests TEST_PREFIX "devices: ")
 
 add_executable(stilltracking-graph-tests
