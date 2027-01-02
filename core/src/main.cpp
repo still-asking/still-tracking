@@ -32,7 +32,7 @@ namespace project = stilltracking::project;
 namespace {
 constexpr logging::Event started = logging::Event{"started"};
 constexpr logging::Event not_started = logging::Event{"not_started"};
-constexpr logging::Event stopped = logging::Event{"stopped"};
+constexpr logging::Event stopping = logging::Event{"stopping"};
 constexpr logging::Logger logger = logging::Logger{"main"};
 
 // Ctrl+C, and the stop of a container. blocked in every thread, so that they wake up sigwait in
@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
 
     int signal = 0;
     sigwait(&stop_signals, &signal);
-    logger.info(stopped, "core stopped");
+    logger.info(stopping, "core is stopping");
   } catch (const std::exception& error) {
     std::cerr << error.what();
     return EXIT_FAILURE;

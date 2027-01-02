@@ -7,6 +7,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 
 # what the core and the drivers both use
 add_library(stilltracking-common STATIC
+  src/config_file.cpp
   src/json_reader.cpp
   src/setting.cpp)
 target_include_directories(stilltracking-common PUBLIC include)

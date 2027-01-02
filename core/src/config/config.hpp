@@ -5,20 +5,12 @@
 
 #pragma once
 
-#include <cstdint>
 #include <filesystem>
+#include <stilltracking/config_file.hpp>
 #include <stilltracking/refusal.hpp>
-#include <string>
 #include <variant>
 
 namespace stilltracking::config {
-
-constexpr std::uint16_t default_driver_port = 7450;
-
-struct Address {
-  std::string host;
-  std::uint16_t port = 0;
-};
 
 // in the file, a relative path starts from the folder of the file
 struct Config {

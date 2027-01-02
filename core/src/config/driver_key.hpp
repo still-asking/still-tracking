@@ -12,6 +12,9 @@
 
 namespace stilltracking::config {
 
+// TODO: one key shared by all the drivers, in a file that they read too, is a simple solution for
+// now. it should be replaced: each driver would have its own key, accepted once by a person, and
+// the connection would be encrypted
 struct DriverKey {
   std::string value;
 };
