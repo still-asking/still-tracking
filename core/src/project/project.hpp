@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <stilltracking/driver_description.hpp>
 #include <string>
 #include <vector>
 
@@ -23,7 +24,7 @@ struct Pose {
   std::array<double, 4> rotation = {0, 0, 0, 1};  // quaternion x, y, z, w
 };
 
-// the top left corner of a box in the graph editor, in pixels at 100% zoom. y goes down
+// the top left corner of a node in the graph editor, in pixels at 100% zoom. y goes down
 struct CanvasPosition {
   double x = 0;
   double y = 0;
@@ -37,16 +38,15 @@ struct Region {
   std::string comment = {};
 };
 
-struct DeviceModel {
-  std::string program;
-  std::string key;
-};
+using driver::DeviceModel;
 
 // the physical device that fills a source
 struct DeviceLink {
   std::string program;
   std::string key;
   std::string stream;
+
+  bool operator==(const DeviceLink&) const = default;
 };
 
 struct Source {

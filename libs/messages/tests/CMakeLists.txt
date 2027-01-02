@@ -11,4 +11,4 @@ add_executable(stilltracking-messages-tests messages_test.cpp)
 target_link_libraries(stilltracking-messages-tests PRIVATE Catch2::Catch2WithMain)
 target_link_libraries(stilltracking-messages-tests PRIVATE stilltracking-messages)
 
-catch_discover_tests(stilltracking-messages-tests)
+catch_discover_tests(stilltracking-messages-tests TEST_PREFIX "messages: ")

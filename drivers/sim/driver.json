@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "program": "driver-sim",
+  "name": "Simulator",
+  "models": [
+    {
+      "key": "sim-detector",
+      "name": "Simulated detector",
+      "requirements": [],
+      "streams": [{ "key": "detections", "type": "detections", "level": "detections" }],
+      "settings": [
+        {
+          "name": "path",
+          "type": "choice",
+          "choices": ["circle", "line"],
+          "default": "circle"
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "unit": "m",
+          "help": "Diameter of the circle, or length of the line",
+          "min": 0.1,
+          "max": 20,
+          "default": 2
+        },
+        {
+          "name": "speed",
+          "type": "number",
+          "unit": "m/s",
+          "min": 0,
+          "max": 5,
+          "default": 1
+        },
+        {
+          "name": "rate",
+          "type": "number",
+          "unit": "Hz",
+          "help": "Detections sent each second",
+          "min": 1,
+          "max": 60,
+          "default": 25
+        },
+        {
+          "name": "noise",
+          "type": "number",
+          "unit": "m",
+          "help": "Typical error of a detection, on each axis",
+          "min": 0,
+          "max": 0.5,
+          "default": 0.02
+        }
+      ]
+    }
+  ]
+}

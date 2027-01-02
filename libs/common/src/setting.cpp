@@ -3,13 +3,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
 
-#include "graph/setting.hpp"
+#include "stilltracking/setting.hpp"
 
 #include <algorithm>
 #include <format>
 #include <variant>
 
-namespace stilltracking::graph {
+namespace stilltracking {
 
 namespace {
 
@@ -104,4 +104,4 @@ std::optional<Refusal> check_settings(const std::vector<SettingDescription>& des
   return std::nullopt;
 }
 
-}  // namespace stilltracking::graph
+}  // namespace stilltracking

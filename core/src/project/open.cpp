@@ -45,13 +45,16 @@ OpenedProject refused(const std::filesystem::path& path, graph::Refusal problem)
 
 }  // namespace
 
-OpenedProject open_project(const std::filesystem::path& path) {
+OpenedProject open_project(const std::filesystem::path& path, Drivers drivers) {
   auto loaded = load_or_create(path);
   if (auto* refusal = std::get_if<graph::Refusal>(&loaded)) {
     return refused(path, std::move(*refusal));
   }
   auto& project = std::get<Project>(loaded);
 
+  if (auto refusal = check_sources(project, drivers)) {
+    return refused(path, *std::move(refusal));
+  }
   auto built = build_graphs(project);
   if (auto* refusal = std::get_if<graph::Refusal>(&built)) {
     return refused(path, std::move(*refusal));
@@ -59,8 +62,10 @@ OpenedProject open_project(const std::filesystem::path& path) {
 
   logger.info(project_opened, "project opened",
               {{"path", path.string()}, {"name", project.name}, {"revision", project.revision}});
-  return OpenedProject{
-      .path = path, .project = std::move(project), .graphs = std::get<Graphs>(std::move(built))};
+  return OpenedProject{.path = path,
+                       .project = std::move(project),
+                       .graphs = std::get<Graphs>(std::move(built)),
+                       .drivers = std::move(drivers)};
 }
 
 }  // namespace stilltracking::project

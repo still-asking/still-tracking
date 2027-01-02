@@ -4,6 +4,11 @@
     "nlohmann-json",
     "spdlog",
     "flatbuffers",
-    "nanoid-cpp"
+    "nanoid-cpp",
+    "eigen3",
+    {
+      "name": "cpp-httplib",
+      "default-features": false
+    }
   ]
 }

@@ -13,7 +13,10 @@ build/
 # Logs
 /logs/
 
-# StillTracking Project files
+# StillTracking files
+/core.json
+/driver.key
+/driver-sim.json
 /project.json
 /project.json.tmp
 

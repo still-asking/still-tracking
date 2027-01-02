@@ -15,6 +15,7 @@
 #include "graph/operator.hpp"
 #include "graph/setting.hpp"
 #include "operators/registry.hpp"
+#include "project/project_json.hpp"
 
 namespace stilltracking::project {
 
@@ -59,13 +60,7 @@ std::optional<graph::Refusal> check_identifiers(const Project& project) {
 }
 
 std::optional<graph::Refusal> add_source(graph::Graph& graph, const Source& source) {
-  const std::string output = source.type == graph::DataType::targets ? "targets" : "detections";
-  // a source has nothing to run: its data comes from a driver
-  return graph.add(
-      source.id,
-      graph::Node{.description = {.type = "source",
-                                  .outputs = {graph::Port{.name = output, .type = source.type}}},
-                  .instance = nullptr});
+  return graph.add(source.id, create_source_node(source));
 }
 
 std::optional<graph::Refusal> add_operator(graph::Graph& graph, const Operator& op) {
@@ -133,6 +128,13 @@ std::variant<graph::Graph, graph::Refusal> build_graph(const Space& space,
 }
 
 }  // namespace
+
+graph::Node create_source_node(const Source& source) {
+  const std::string output(data_type_name(source.type));
+  return graph::Node{
+      .description = {.type = "source", .outputs = {{.name = output, .type = source.type}}},
+      .instance = nullptr};
+}
 
 std::variant<graph::Node, graph::Refusal> create_node(const Operator& op) {
   auto node = operators::create(op.type);

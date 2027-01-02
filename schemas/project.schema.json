@@ -50,7 +50,7 @@
       "type": "string"
     },
     "canvas": {
-      "description": "Top left corner of the box in the graph editor, in pixels at 100% zoom. y goes down",
+      "description": "Top left corner of the node in the graph editor, in pixels at 100% zoom. y goes down",
       "type": "object",
       "required": [
         "x",

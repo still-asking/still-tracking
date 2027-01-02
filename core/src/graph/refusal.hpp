@@ -5,14 +5,10 @@
 
 #pragma once
 
-#include <string>
+#include <stilltracking/refusal.hpp>
 
 namespace stilltracking::graph {
 
-struct Refusal {
-  std::string code;
-  std::string message;
-  std::string field;
-};
+using stilltracking::Refusal;
 
 }  // namespace stilltracking::graph
