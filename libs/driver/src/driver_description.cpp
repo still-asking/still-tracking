@@ -85,8 +85,7 @@ SettingDescription read_setting(const Field& field) {
 
 StreamDescription read_stream(const Field& field) {
   return StreamDescription{.key = read_text(require(field, "key")),
-                           .type = read_text(require(field, "type")),
-                           .level = read_text(require(field, "level"))};
+                           .type = read_text(require(field, "type"))};
 }
 
 ModelDescription read_model(const Field& field) {

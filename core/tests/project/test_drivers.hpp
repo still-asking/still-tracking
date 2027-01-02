@@ -17,7 +17,7 @@ inline stilltracking::project::Drivers test_drivers() {
       .key = "sim-detector",
       .name = "Simulated detector",
       .requirements = {},
-      .streams = {{.key = "detections", .type = "detections", .level = "detections"}},
+      .streams = {{.key = "detections", .type = "detections"}},
       .settings = {{.name = "speed", .type = SettingType::number, .default_value = 0.0},
                    {.name = "rate", .type = SettingType::number, .default_value = 1.0}}};
   // the default rate of the first model is too high for this one
@@ -33,7 +33,7 @@ inline stilltracking::project::Drivers test_drivers() {
       .key = "sim-tracker",
       .name = "Simulated tracker",
       .requirements = {},
-      .streams = {{.key = "targets", .type = "targets", .level = "targets"}},
+      .streams = {{.key = "targets", .type = "targets"}},
       .settings = {}};
   const stilltracking::driver::ModelDescription both{
       .key = "sim-both",

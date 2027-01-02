@@ -7,7 +7,7 @@
       "key": "sim-detector",
       "name": "Simulated detector",
       "requirements": [],
-      "streams": [{ "key": "detections", "type": "detections", "level": "detections" }],
+      "streams": [{ "key": "detections", "type": "detections" }],
       "settings": [
         {
           "name": "path",
