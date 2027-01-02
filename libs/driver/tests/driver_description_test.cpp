@@ -29,7 +29,7 @@ nlohmann::json test_description() {
       {
         "key": "test-model",
         "name": "Test model",
-        "streams": [{ "key": "detections", "type": "detections", "level": "detections" }],
+        "streams": [{ "key": "detections", "type": "detections" }],
         "settings": [
           { "name": "rate", "type": "number", "min": 1, "max": 50, "default": 25 },
           { "name": "mode", "type": "choice", "choices": ["fast", "precise"], "default": "fast" }
@@ -68,7 +68,6 @@ TEST_CASE("description of the simulated driver is read") {
   REQUIRE(model.streams.size() == 1);
   CHECK(model.streams.front().key == "detections");
   CHECK(model.streams.front().type == "detections");
-  CHECK(model.streams.front().level == "detections");
 
   std::vector<std::string> settings;
   for (const auto& setting : model.settings) {

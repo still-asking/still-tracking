@@ -20,7 +20,6 @@ namespace stilltracking::driver {
 struct StreamDescription {
   std::string key;
   std::string type;
-  std::string level;  // measurements or detections: where it enters the graph
 };
 
 struct ModelDescription {
