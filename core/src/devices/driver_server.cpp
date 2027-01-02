@@ -133,6 +133,9 @@ std::optional<Refusal> DriverServer::receive(const driver::ConnectRequest& sende
                    {"reason", rejected.reason}});
     }
   }
+  if (const auto* health = std::get_if<driver::Health>(&std::get<driver::DriverMessage>(message))) {
+    devices_.save_health({.program = sender.program, .key = health->device}, *health);
+  }
   return std::nullopt;
 }
 

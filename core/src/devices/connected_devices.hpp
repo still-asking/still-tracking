@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <stilltracking/driver_description.hpp>
 #include <stilltracking/driver_messages.hpp>
 #include <stilltracking/refusal.hpp>
@@ -28,7 +29,8 @@ struct ConnectedDevice {
   std::string key;
   std::string model;
   std::vector<driver::NumberedStream> streams = {};
-  Settings applied = {};  // the values that the device really uses
+  Settings applied = {};                      // the values that the device really uses
+  std::optional<driver::Health> health = {};  // the last report. empty until the first one
 };
 
 using SendSettings = std::function<void(const driver::SettingsRequest&)>;
@@ -62,6 +64,7 @@ class ConnectedDevices {
   // does nothing when the device is not connected
   void send_settings(const DeviceName& name, const Settings& values);
   void save_applied(const DeviceName& name, const Settings& applied);
+  void save_health(const DeviceName& name, const driver::Health& health);
 
   std::vector<ConnectedDevice> list() const;
 };

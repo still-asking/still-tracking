@@ -30,6 +30,14 @@
 
 namespace stilltracking::project {
 
+// the first one that is true, in this order
+enum class SourceState {
+  no_device,   // not linked
+  offline,     // the driver is not connected, or it says that its device is not
+  not_placed,  // the data arrives, but it does not enter the graph
+  online,
+};
+
 class RunningProject {
  private:
   struct FoundOperator {
@@ -100,6 +108,8 @@ class RunningProject {
   // session is who sends the command
   std::variant<Answer, graph::Refusal> execute(const Command& command, const std::string& session);
   Project project() const;
+  // by source. never saved, because it depends on the devices
+  std::map<std::string, SourceState> source_states() const;
   // sends their settings to the linked devices of this driver, and then accepts their data
   void on_driver_connected(const driver::ConnectRequest& driver);
   // a binary message of a driver. it is ignored when its stream feeds no source that is placed

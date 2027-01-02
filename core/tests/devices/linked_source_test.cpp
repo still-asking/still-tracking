@@ -107,6 +107,10 @@ std::vector<std::uint8_t> data_at(std::int64_t time, std::uint32_t stream) {
       {.source = "SIM-0001", .coordinate_system = "SIM-0001", .detections = {test_detection()}});
 }
 
+driver::Health connected_health(const std::string& device) {
+  return {.device = device, .connection = driver::ConnectionState::connected};
+}
+
 // a core with a running project that drivers can connect to
 struct Fixture {
   TestFolder folder;
@@ -130,9 +134,14 @@ struct Fixture {
     REQUIRE_FALSE(server.start().has_value());
   }
 
-  void execute(const project::Change& change) {
-    REQUIRE(std::holds_alternative<project::Answer>(
-        running.execute({.revision = 0, .change = change}, "test")));
+  project::Answer execute(const project::Change& change) {
+    const auto result = running.execute({.revision = 0, .change = change}, "test");
+    REQUIRE(std::holds_alternative<project::Answer>(result));
+    return std::get<project::Answer>(result);
+  }
+
+  bool becomes(const std::string& id, project::SourceState state) {
+    return becomes_true([&] { return running.source_states().at(id) == state; });
   }
 
   // the messages of a driver are read in order, so the ones before this answer are read too
@@ -259,4 +268,42 @@ TEST_CASE_METHOD(Fixture, "data that cannot be used is ignored and the driver st
   wait_until_read(test_driver);
   REQUIRE(receiver->messages().size() == 1);
   CHECK(receiver->messages().front()->time == 2);
+}
+
+TEST_CASE_METHOD(Fixture, "source follows its driver while another source keeps sending") {
+  using enum project::SourceState;
+  execute(project::PlaceSource{.id = "source", .pose = pose});
+  TestDriver first(server, request_for("SIM-0001"));
+  const auto stream = first.stream_number(0);
+
+  const auto other =
+      execute(project::AddSource{.space = "space",
+                                 .name = "Other source",
+                                 .model = {.program = "driver-sim", .key = "sim-detector"},
+                                 .canvas = {}})
+          .created_id;
+  execute(project::PlaceSource{.id = other, .pose = pose});
+  {
+    TestDriver second(server, request_for("SIM-0002"));
+    execute(project::LinkDevice{.id = other, .device = link_to("SIM-0002")});
+    CHECK(running.source_states().at(other) == offline);
+    second.send(connected_health("SIM-0002"));
+    CHECK(becomes(other, online));
+    first.send_data(data_at(1, stream));
+    CHECK(becomes_true([&] { return receiver->messages().size() == 1; }));
+  }
+
+  CHECK(becomes(other, offline));
+  first.send_data(data_at(2, stream));
+  CHECK(becomes_true([&] { return receiver->messages().size() == 2; }));
+}
+
+TEST_CASE_METHOD(Fixture, "source with no device or no position says so") {
+  using enum project::SourceState;
+  TestDriver test_driver(server, request_for("SIM-0001"));
+  test_driver.send(connected_health("SIM-0001"));
+  CHECK(becomes("source", not_placed));
+
+  execute(project::UnlinkDevice{.id = "source"});
+  CHECK(running.source_states().at("source") == no_device);
 }

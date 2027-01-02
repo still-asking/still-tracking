@@ -100,6 +100,13 @@ void ConnectedDevices::save_applied(const DeviceName& name, const Settings& appl
   }
 }
 
+void ConnectedDevices::save_health(const DeviceName& name, const driver::Health& health) {
+  const std::scoped_lock lock(mutex_);
+  if (auto* entry = find(name)) {
+    entry->device.health = health;
+  }
+}
+
 std::vector<ConnectedDevice> ConnectedDevices::list() const {
   const std::scoped_lock lock(mutex_);
   std::vector<ConnectedDevice> devices;

@@ -115,6 +115,33 @@ Project RunningProject::project() const {
   return project_;
 }
 
+std::map<std::string, SourceState> RunningProject::source_states() const {
+  const std::scoped_lock lock(mutex_);
+  const auto connected = connected_devices_.list();
+  const auto state_of = [&](const Source& source) {
+    if (!source.device) {
+      return SourceState::no_device;
+    }
+    const auto& link = *source.device;
+    const bool online = std::ranges::any_of(connected, [&](const auto& device) {
+      return device.program == link.program && device.key == link.key && device.health &&
+             device.health->connection == driver::ConnectionState::connected;
+    });
+    if (!online) {
+      return SourceState::offline;
+    }
+    return source.pose ? SourceState::online : SourceState::not_placed;
+  };
+
+  std::map<std::string, SourceState> states;
+  for (const auto& space : project_.spaces) {
+    for (const auto& source : space.sources) {
+      states[source.id] = state_of(source);
+    }
+  }
+  return states;
+}
+
 void RunningProject::on_driver_connected(const driver::ConnectRequest& driver) {
   const std::scoped_lock lock(mutex_);
   for (const auto& space : project_.spaces) {
