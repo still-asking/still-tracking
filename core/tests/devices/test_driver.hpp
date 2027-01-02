@@ -8,12 +8,15 @@
 #include <httplib.h>
 
 #include <chrono>
+#include <cstddef>
+#include <cstdint>
 #include <format>
 #include <functional>
 #include <stilltracking/driver_messages.hpp>
 #include <string>
 #include <thread>
 #include <variant>
+#include <vector>
 
 #include "devices/driver_server.hpp"
 
@@ -76,6 +79,20 @@ class TestDriver {
 
   void send(const stilltracking::driver::DriverMessage& message) {
     client_.send(stilltracking::driver::write(message));
+  }
+
+  void send_data(const std::vector<std::uint8_t>& message) {
+    const std::string bytes(message.begin(), message.end());
+    client_.send(bytes.data(), bytes.size());
+  }
+
+  // of the first stream of a device
+  std::uint32_t stream_number(std::size_t device) const {
+    const auto message = answer();
+    return std::get<stilltracking::driver::Accepted>(message)
+        .devices.at(device)
+        .streams.front()
+        .number;
   }
 
   bool closed_by_core() {

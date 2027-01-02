@@ -13,6 +13,7 @@
 #include <stilltracking/log.hpp>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "version.hpp"
 
@@ -41,13 +42,15 @@ void refuse_shared_port(socket_t socket) {
 
 }  // namespace
 
-DriverServer::DriverServer(config::Address address, config::DriverKey key,
-                           ConnectedDevices& devices,
-                           std::function<void(const driver::ConnectRequest&)> on_connected)
+DriverServer::DriverServer(
+    config::Address address, config::DriverKey key, ConnectedDevices& devices,
+    std::function<void(const driver::ConnectRequest&)> on_connected,
+    std::function<std::optional<Refusal>(std::span<const std::uint8_t>)> on_data)
     : address_(std::move(address)),
       key_(std::move(key)),
       devices_(devices),
       on_connected_(std::move(on_connected)),
+      on_data_(std::move(on_data)),
       server_(std::make_unique<httplib::Server>()) {
   server_->set_socket_options(refuse_shared_port);
   server_->set_websocket_ping_interval(seconds_between_checks);
@@ -161,10 +164,13 @@ void DriverServer::serve(httplib::ws::WebSocket& socket) {
   bool warned = false;  // once for each connection, because a driver can send many messages
   std::string message;
   for (auto kind = socket.read(message); kind != httplib::ws::Fail; kind = socket.read(message)) {
-    if (kind != httplib::ws::Text) {
-      continue;  // the detections are not used yet
+    std::optional<Refusal> refusal;
+    if (kind == httplib::ws::Text) {
+      refusal = receive(request, message);
+    } else if (on_data_) {
+      const std::vector<std::uint8_t> bytes(message.begin(), message.end());
+      refusal = on_data_(bytes);
     }
-    const auto refusal = receive(request, message);
     if (refusal && !warned) {
       warned = true;
       logger.warn(

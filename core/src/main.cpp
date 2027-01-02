@@ -78,7 +78,8 @@ int main(int argc, char** argv) {
                                     connected_devices);
     devices::DriverServer driver_server(
         configuration.driver_address, std::get<config::DriverKey>(key), connected_devices,
-        [&](const driver::ConnectRequest& request) { running.send_settings(request); });
+        [&](const driver::ConnectRequest& request) { running.on_driver_connected(request); },
+        [&](std::span<const std::uint8_t> message) { return running.on_driver_data(message); });
     if (const auto refusal = driver_server.start()) {
       return stop_with(*refusal, path);
     }

@@ -5,6 +5,7 @@
     "spdlog",
     "flatbuffers",
     "nanoid-cpp",
+    "eigen3",
     {
       "name": "cpp-httplib",
       "default-features": false

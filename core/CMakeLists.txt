@@ -41,6 +41,7 @@ target_link_libraries(stilltracking-devices
   PUBLIC stilltracking-config stilltracking-driver
   PRIVATE httplib::httplib)
 
+find_package(Eigen3 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 
 add_library(stilltracking-project STATIC
@@ -50,10 +51,11 @@ add_library(stilltracking-project STATIC
   src/project/project_file.cpp
   src/project/project_json.cpp
   src/project/running_project.cpp
-  src/project/source.cpp)
+  src/project/source.cpp
+  src/project/to_space.cpp)
 target_link_libraries(stilltracking-project
   PUBLIC stilltracking-devices stilltracking-driver stilltracking-graph stilltracking-log
     nlohmann_json::nlohmann_json
-  PRIVATE stilltracking-operators nanoid::nanoid)
+  PRIVATE stilltracking-operators nanoid::nanoid Eigen3::Eigen)
 
 add_subdirectory(tests)

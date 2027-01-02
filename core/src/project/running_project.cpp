@@ -8,7 +8,9 @@
 #include <algorithm>
 #include <format>
 #include <functional>
+#include <memory>
 #include <optional>
+#include <stilltracking/messages.hpp>
 #include <utility>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include "project/create.hpp"
 #include "project/project_file.hpp"
 #include "project/project_json.hpp"
+#include "project/to_space.hpp"
 
 namespace stilltracking::project {
 
@@ -90,6 +93,7 @@ std::variant<Answer, graph::Refusal> RunningProject::execute(const Command& comm
   }
   auto& applied = std::get<Applied>(result);
   ++project_.revision;
+  update_linked_sources();
 
   auto save_problem = save(project_, path_);
   applied.log["revision"] = project_.revision;
@@ -111,7 +115,7 @@ Project RunningProject::project() const {
   return project_;
 }
 
-void RunningProject::send_settings(const driver::ConnectRequest& driver) {
+void RunningProject::on_driver_connected(const driver::ConnectRequest& driver) {
   const std::scoped_lock lock(mutex_);
   for (const auto& space : project_.spaces) {
     for (const auto& source : space.sources) {
@@ -122,6 +126,44 @@ void RunningProject::send_settings(const driver::ConnectRequest& driver) {
       }
     }
   }
+  update_linked_sources();
+}
+
+std::optional<graph::Refusal> RunningProject::on_driver_data(
+    std::span<const std::uint8_t> message) {
+  const graph::Refusal broken{
+      .code = "invalid_data", .message = "a binary message cannot be read", .field = ""};
+  const auto envelope = messages::read_envelope(message);
+  if (!envelope) {
+    return broken;
+  }
+
+  LinkedSource source;
+  {
+    const std::scoped_lock lock(linked_sources_mutex_);
+    const auto found = linked_sources_.find(envelope->stream);
+    if (found == linked_sources_.end()) {
+      return std::nullopt;
+    }
+    source = found->second;
+  }
+
+  const auto* content = messages::read_content<messages::Detections>(message);
+  if (content == nullptr) {
+    return broken;
+  }
+  messages::DetectionsData data{
+      .source = source.id, .coordinate_system = source.space, .detections = {}};
+  for (const auto* detection : *content->detections()) {
+    data.detections.push_back(to_space(
+        {.position = *detection->position(), .covariance = *detection->covariance()}, source.pose));
+  }
+  send(source.id,
+       {.output = std::string(data_type_name(graph::DataType::detections)),
+        .message = std::make_shared<const graph::Message>(
+            graph::Message{.time = envelope->time, .data = std::move(data)})},
+       source.space);
+  return std::nullopt;
 }
 
 void RunningProject::send(const std::string& source, const graph::Result& result,
@@ -192,6 +234,34 @@ void RunningProject::send_all_settings(const Source& source) {
   settings.merge(graph::default_settings(settings_of(source)));
   connected_devices_.send_settings({.program = source.device->program, .key = source.device->key},
                                    settings);
+}
+
+void RunningProject::update_linked_sources() {
+  std::map<std::uint32_t, LinkedSource> updated;
+  const auto connected = connected_devices_.list();
+  for (const auto& space : project_.spaces) {
+    for (const auto& source : space.sources) {
+      // targets that come from a device are not used yet
+      if (source.type != graph::DataType::detections || !source.device || !source.pose) {
+        continue;
+      }
+      const auto& link = *source.device;
+      const LinkedSource linked{.id = source.id, .space = space.id, .pose = *source.pose};
+      for (const auto& device : connected) {
+        if (device.program != link.program || device.key != link.key) {
+          continue;
+        }
+        for (const auto& stream : device.streams) {
+          if (stream.key == link.stream) {
+            updated[stream.number] = linked;
+          }
+        }
+      }
+    }
+  }
+
+  const std::scoped_lock lock(linked_sources_mutex_);
+  linked_sources_ = std::move(updated);
 }
 
 RunningProject::ApplyResult RunningProject::apply(const AddOperator& change) {

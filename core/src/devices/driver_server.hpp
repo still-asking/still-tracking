@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stilltracking/driver_messages.hpp>
 #include <stilltracking/refusal.hpp>
 #include <string>
@@ -34,6 +35,7 @@ class DriverServer {
   config::DriverKey key_;
   ConnectedDevices& devices_;
   std::function<void(const driver::ConnectRequest&)> on_connected_;
+  std::function<std::optional<Refusal>(std::span<const std::uint8_t>)> on_data_;
   std::unique_ptr<httplib::Server> server_;
   std::thread thread_;
 
@@ -44,9 +46,11 @@ class DriverServer {
 
  public:
   // devices must live longer than this object.
-  // on_connected is called once the driver can receive settings
+  // on_connected is called once the driver can receive settings, and before any on_data.
+  // on_data receives each binary message, and refuses one that it cannot read
   DriverServer(config::Address address, config::DriverKey key, ConnectedDevices& devices,
-               std::function<void(const driver::ConnectRequest&)> on_connected = {});
+               std::function<void(const driver::ConnectRequest&)> on_connected = {},
+               std::function<std::optional<Refusal>(std::span<const std::uint8_t>)> on_data = {});
   DriverServer(const DriverServer&) = delete;
   DriverServer& operator=(const DriverServer&) = delete;
   DriverServer(DriverServer&&) = delete;

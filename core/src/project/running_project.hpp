@@ -5,11 +5,13 @@
 
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <stilltracking/driver_messages.hpp>
 #include <stilltracking/log.hpp>
 #include <string>
@@ -56,6 +58,15 @@ class RunningProject {
   // one per space. this list never changes, so it is read without the mutex
   std::map<std::string, graph::LiveScheduler> schedulers_;
 
+  struct LinkedSource {
+    std::string id;
+    std::string space;
+    Pose pose;
+  };
+  // by stream number. it has its own mutex, so that saving the project never delays a detection
+  std::mutex linked_sources_mutex_;
+  std::map<std::uint32_t, LinkedSource> linked_sources_;
+
   std::variant<FoundOperator, graph::Refusal> find_operator(const std::string& id,
                                                             const std::string& field);
   std::variant<FoundNode, graph::Refusal> find_node(const std::string& id);
@@ -63,6 +74,7 @@ class RunningProject {
   std::vector<graph::SettingDescription> settings_of(const Operator& op) const;
   std::vector<graph::SettingDescription> settings_of(const Source& source) const;
   void send_all_settings(const Source& source);
+  void update_linked_sources();
 
   // each one changes the running graph first, because it can refuse, and then the project
   ApplyResult apply(const AddOperator& change);
@@ -88,8 +100,10 @@ class RunningProject {
   // session is who sends the command
   std::variant<Answer, graph::Refusal> execute(const Command& command, const std::string& session);
   Project project() const;
-  // sends the settings of every source that is linked to a device of this driver
-  void send_settings(const driver::ConnectRequest& driver);
+  // sends their settings to the linked devices of this driver, and then accepts their data
+  void on_driver_connected(const driver::ConnectRequest& driver);
+  // a binary message of a driver. it is ignored when its stream feeds no source that is placed
+  std::optional<graph::Refusal> on_driver_data(std::span<const std::uint8_t> message);
   void send(const std::string& source, const graph::Result& result, const std::string& space);
 };
 

@@ -4,14 +4,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH LicenseRef-StillTracking-vendor-sdk-exception
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <cstdint>
+#include <memory>
+#include <mutex>
+#include <numbers>
+#include <span>
 #include <stilltracking/driver_messages.hpp>
+#include <stilltracking/messages.hpp>
 #include <stilltracking/setting.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "devices/connected_devices.hpp"
 #include "devices/driver_server.hpp"
+#include "graph/graph.hpp"
+#include "graph/message.hpp"
+#include "graph/operator.hpp"
 #include "project/build.hpp"
 #include "project/command.hpp"
 #include "project/project.hpp"
@@ -23,6 +35,8 @@
 namespace config = stilltracking::config;
 namespace devices = stilltracking::devices;
 namespace driver = stilltracking::driver;
+namespace graph = stilltracking::graph;
+namespace messages = stilltracking::messages;
 namespace project = stilltracking::project;
 
 using stilltracking::Settings;
@@ -45,21 +59,72 @@ project::Project test_project() {
           .spaces = {{.id = "space", .name = "Space", .sources = {source}}}};
 }
 
+// keeps the messages it receives
+class Receiver : public graph::Operator {
+ private:
+  std::mutex mutex_;
+  std::vector<graph::MessagePtr> messages_;
+
+ public:
+  std::vector<graph::Result> on_data(std::string_view /*input*/,
+                                     const graph::MessagePtr& message) override {
+    const std::scoped_lock lock(mutex_);
+    messages_.push_back(message);
+    return {};
+  }
+
+  std::vector<graph::MessagePtr> messages() {
+    const std::scoped_lock lock(mutex_);
+    return messages_;
+  }
+};
+
+project::Graphs graphs_with(const std::shared_ptr<Receiver>& receiver) {
+  auto graphs = std::get<project::Graphs>(project::build_graphs(test_project()));
+  auto& graph = graphs.at("space");
+  graph.add(
+      "receiver",
+      graph::Node{.description = {.type = "receiver",
+                                  .inputs = {{.name = "in", .type = graph::DataType::detections}}},
+                  .instance = receiver});
+  graph.connect({.from = "source", .output = "detections", .to = "receiver", .input = "in"});
+  return graphs;
+}
+
+messages::DetectionData test_detection() {
+  const messages::Vec3 position{1, 0, 0};
+  const messages::Covariance covariance{1, 2, 3, 4, 5, 6};
+  return {.position = position, .covariance = covariance};
+}
+
+// moved, and turned by a quarter around the vertical axis: x becomes y, and y becomes -x
+constexpr project::Pose pose{.position = {1, 2, 3},
+                             .rotation = {0, 0, std::numbers::sqrt2 / 2, std::numbers::sqrt2 / 2}};
+
+std::vector<std::uint8_t> data_at(std::int64_t time, std::uint32_t stream) {
+  return messages::build_detections(
+      {.stream = stream, .sequence = 0, .time = time},
+      {.source = "SIM-0001", .coordinate_system = "SIM-0001", .detections = {test_detection()}});
+}
+
 // a core with a running project that drivers can connect to
 struct Fixture {
   TestFolder folder;
+  std::shared_ptr<Receiver> receiver = std::make_shared<Receiver>();
   devices::ConnectedDevices connected{test_drivers()};
-  project::RunningProject running{
-      {.path = folder.file("project.json"),
-       .project = test_project(),
-       .graphs = std::get<project::Graphs>(project::build_graphs(test_project())),
-       .drivers = test_drivers()},
-      connected};
+  project::RunningProject running{{.path = folder.file("project.json"),
+                                   .project = test_project(),
+                                   .graphs = graphs_with(receiver),
+                                   .drivers = test_drivers()},
+                                  connected};
   devices::DriverServer server{
       {.host = "127.0.0.1", .port = 0},
       {.value = "key"},
       connected,
-      [this](const driver::ConnectRequest& request) { running.send_settings(request); }};
+      [this](const driver::ConnectRequest& request) { running.on_driver_connected(request); },
+      [this](std::span<const std::uint8_t> message) { return running.on_driver_data(message); }};
+
+  double answers = 0;
 
   Fixture() {
     REQUIRE_FALSE(server.start().has_value());
@@ -68,6 +133,14 @@ struct Fixture {
   void execute(const project::Change& change) {
     REQUIRE(std::holds_alternative<project::Answer>(
         running.execute({.revision = 0, .change = change}, "test")));
+  }
+
+  // the messages of a driver are read in order, so the ones before this answer are read too
+  void wait_until_read(TestDriver& test_driver) {
+    ++answers;
+    test_driver.send(driver::SettingsResult{.device = "SIM-0001", .applied = {{"speed", answers}}});
+    REQUIRE(becomes_true(
+        [&] { return connected.list().at(0).applied == Settings{{"speed", answers}}; }));
   }
 
   project::Source source() const {
@@ -131,4 +204,59 @@ TEST_CASE_METHOD(Fixture, "applied values are kept with the device and not in th
 
   CHECK(becomes_true([&] { return connected.list().at(0).applied == Settings{{"speed", 1.0}}; }));
   CHECK(source().settings == Settings{{"speed", 0.0}, {"rate", 1.0}});
+}
+
+TEST_CASE_METHOD(Fixture, "detection enters the graph in the coordinates of the space") {
+  execute(project::PlaceSource{.id = "source", .pose = pose});
+  TestDriver test_driver(server, request_for("SIM-0001"));
+
+  constexpr std::int64_t time = 1'000;
+  test_driver.send_data(data_at(time, test_driver.stream_number(0)));
+
+  REQUIRE(becomes_true([&] { return receiver->messages().size() == 1; }));
+  const auto message = receiver->messages().front();
+  CHECK(message->time == time);
+  const auto data = std::get<messages::DetectionsData>(message->data);
+  CHECK(data.source == "source");
+  CHECK(data.coordinate_system == "space");
+  REQUIRE(data.detections.size() == 1);
+
+  const auto [position, covariance] = data.detections.front();
+  constexpr float tolerance = 0.0001F;
+  const auto is = [&](float value) { return Catch::Matchers::WithinAbs(value, tolerance); };
+  CHECK_THAT(position.x(), is(1));
+  CHECK_THAT(position.y(), is(3));
+  CHECK_THAT(position.z(), is(3));
+  const auto before = test_detection().covariance;
+  CHECK_THAT(covariance.xx(), is(before.yy()));
+  CHECK_THAT(covariance.xy(), is(-before.xy()));
+  CHECK_THAT(covariance.xz(), is(-before.yz()));
+  CHECK_THAT(covariance.yy(), is(before.xx()));
+  CHECK_THAT(covariance.yz(), is(before.xz()));
+  CHECK_THAT(covariance.zz(), is(before.zz()));
+}
+
+TEST_CASE_METHOD(Fixture, "data that cannot be used is ignored and the driver stays connected") {
+  auto request = request_for("SIM-0001");
+  request.devices.push_back({.key = "SIM-0002", .model = "sim-detector"});
+  TestDriver test_driver(server, request);
+  const auto linked = test_driver.stream_number(0);
+  const auto not_linked = test_driver.stream_number(1);
+
+  // the source is not placed yet
+  test_driver.send_data(data_at(1, linked));
+  wait_until_read(test_driver);
+  execute(project::PlaceSource{.id = "source", .pose = pose});
+
+  test_driver.send_data(data_at(1, not_linked));
+  auto broken = data_at(1, linked);
+  broken.resize(broken.size() / 2);
+  test_driver.send_data(broken);
+  test_driver.send_data({1, 2, 3});
+  test_driver.send_data(data_at(2, linked));
+
+  REQUIRE(becomes_true([&] { return !receiver->messages().empty(); }));
+  wait_until_read(test_driver);
+  REQUIRE(receiver->messages().size() == 1);
+  CHECK(receiver->messages().front()->time == 2);
 }

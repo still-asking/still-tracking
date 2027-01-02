@@ -17,3 +17,4 @@ A row is added in this table in the same change that adds the dependency to Stil
 | FlatBuffers | 26.12.11 | Apache-2.0 | Used for data streams throughout StillTracking | [github](https://github.com/google/flatbuffers) |
 | nanoid-cpp | 4.0.1 | MIT | Creating IDs and keys | [github](https://github.com/mykolamor/nanoid_cpp) |
 | cpp-httplib | 0.72.0 | MIT | WebSocket | [github](https://github.com/yhirose/cpp-httplib) |
+| Eigen | 5.0.1 | MPL-2.0 | Matrices and rotations | [gitlab](https://gitlab.com/libeigen/eigen) |
