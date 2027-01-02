@@ -61,8 +61,7 @@ graph::Refusal unknown_space(const std::string& id) {
 
 }  // namespace
 
-RunningProject::RunningProject(OpenedProject opened,
-                               const devices::ConnectedDevices& connected_devices,
+RunningProject::RunningProject(OpenedProject opened, devices::ConnectedDevices& connected_devices,
                                std::function<void(const Project&)> on_change)
     : path_(std::move(opened.path)),
       problem_(std::move(opened.problem)),
@@ -110,6 +109,19 @@ std::variant<Answer, graph::Refusal> RunningProject::execute(const Command& comm
 Project RunningProject::project() const {
   const std::scoped_lock lock(mutex_);
   return project_;
+}
+
+void RunningProject::send_settings(const driver::ConnectRequest& driver) {
+  const std::scoped_lock lock(mutex_);
+  for (const auto& space : project_.spaces) {
+    for (const auto& source : space.sources) {
+      if (source.device && source.device->program == driver.program &&
+          std::ranges::find(driver.devices, source.device->key, &driver::Device::key) !=
+              driver.devices.end()) {
+        send_all_settings(source);
+      }
+    }
+  }
 }
 
 void RunningProject::send(const std::string& source, const graph::Result& result,
@@ -169,6 +181,17 @@ std::vector<graph::SettingDescription> RunningProject::settings_of(const Operato
 std::vector<graph::SettingDescription> RunningProject::settings_of(const Source& source) const {
   const auto* model = driver::find_model(drivers_, source.model);
   return model == nullptr ? std::vector<graph::SettingDescription>{} : model->settings;
+}
+
+void RunningProject::send_all_settings(const Source& source) {
+  if (!source.device) {
+    return;
+  }
+  auto settings = source.settings;
+  // merge only adds the settings that are missing
+  settings.merge(graph::default_settings(settings_of(source)));
+  connected_devices_.send_settings({.program = source.device->program, .key = source.device->key},
+                                   settings);
 }
 
 RunningProject::ApplyResult RunningProject::apply(const AddOperator& change) {
@@ -303,6 +326,7 @@ RunningProject::ApplyResult RunningProject::apply(const LinkDevice& change) {
   }
 
   const auto previous = std::exchange(source.device, change.device);
+  send_all_settings(source);
   return Applied{.log = {{"change", "link_device"},
                          {"source", source.id},
                          {"previous", previous ? write_device(*previous) : Json()},
@@ -444,8 +468,9 @@ RunningProject::ApplyResult RunningProject::apply(const ChangeSettings& change) 
   if (auto* refusal = std::get_if<graph::Refusal>(&found)) {
     return std::move(*refusal);
   }
-  auto& scheduler = schedulers_.at(std::get<FoundNode>(found).space->id);
-  return std::visit(
+  const auto& [space, found_node] = std::get<FoundNode>(found);
+  auto& scheduler = schedulers_.at(space->id);
+  auto result = std::visit(
       [&](auto* node) -> ApplyResult {
         const auto descriptions = settings_of(*node);
         if (auto refusal = graph::check_settings(descriptions, change.settings)) {
@@ -469,7 +494,15 @@ RunningProject::ApplyResult RunningProject::apply(const ChangeSettings& change) 
                                {"previous", write_settings(previous)},
                                {"value", write_settings(change.settings)}}};
       },
-      std::get<FoundNode>(found).node);
+      found_node);
+
+  const auto* const* source = std::get_if<Source*>(&found_node);
+  if (std::holds_alternative<Applied>(result) && source != nullptr && (*source)->device) {
+    const auto& device = *(*source)->device;
+    connected_devices_.send_settings({.program = device.program, .key = device.key},
+                                     change.settings);
+  }
+  return result;
 }
 
 RunningProject::ApplyResult RunningProject::apply(const RenameProject& change) {

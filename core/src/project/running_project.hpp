@@ -10,6 +10,7 @@
 #include <map>
 #include <mutex>
 #include <optional>
+#include <stilltracking/driver_messages.hpp>
 #include <stilltracking/log.hpp>
 #include <string>
 #include <variant>
@@ -50,7 +51,7 @@ class RunningProject {
   std::optional<graph::Refusal> problem_;
   std::function<void(const Project&)> on_change_;
   Drivers drivers_;
-  const devices::ConnectedDevices& connected_devices_;
+  devices::ConnectedDevices& connected_devices_;
   Project project_;
   // one per space. this list never changes, so it is read without the mutex
   std::map<std::string, graph::LiveScheduler> schedulers_;
@@ -61,6 +62,7 @@ class RunningProject {
   std::variant<Source*, graph::Refusal> find_source(const std::string& id);
   std::vector<graph::SettingDescription> settings_of(const Operator& op) const;
   std::vector<graph::SettingDescription> settings_of(const Source& source) const;
+  void send_all_settings(const Source& source);
 
   // each one changes the running graph first, because it can refuse, and then the project
   ApplyResult apply(const AddOperator& change);
@@ -80,12 +82,14 @@ class RunningProject {
  public:
   // connected_devices must live longer than this object.
   // on_change receives each new revision, in order. it must not call this object
-  RunningProject(OpenedProject opened, const devices::ConnectedDevices& connected_devices,
+  RunningProject(OpenedProject opened, devices::ConnectedDevices& connected_devices,
                  std::function<void(const Project&)> on_change = {});
 
   // session is who sends the command
   std::variant<Answer, graph::Refusal> execute(const Command& command, const std::string& session);
   Project project() const;
+  // sends the settings of every source that is linked to a device of this driver
+  void send_settings(const driver::ConnectRequest& driver);
   void send(const std::string& source, const graph::Result& result, const std::string& space);
 };
 

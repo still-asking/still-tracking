@@ -6,9 +6,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <stilltracking/driver_messages.hpp>
 #include <stilltracking/refusal.hpp>
+#include <string>
 #include <thread>
 
 #include "config/config.hpp"
@@ -30,16 +33,20 @@ class DriverServer {
   config::Address address_;
   config::DriverKey key_;
   ConnectedDevices& devices_;
+  std::function<void(const driver::ConnectRequest&)> on_connected_;
   std::unique_ptr<httplib::Server> server_;
   std::thread thread_;
 
   void serve(httplib::ws::WebSocket& socket);
   // the devices of the driver are in the list from here, unless it is refused
   std::variant<driver::ConnectRequest, Refusal> accept(httplib::ws::WebSocket& socket);
+  std::optional<Refusal> receive(const driver::ConnectRequest& sender, const std::string& text);
 
  public:
-  // devices must live longer than this object
-  DriverServer(config::Address address, config::DriverKey key, ConnectedDevices& devices);
+  // devices must live longer than this object.
+  // on_connected is called once the driver can receive settings
+  DriverServer(config::Address address, config::DriverKey key, ConnectedDevices& devices,
+               std::function<void(const driver::ConnectRequest&)> on_connected = {});
   DriverServer(const DriverServer&) = delete;
   DriverServer& operator=(const DriverServer&) = delete;
   DriverServer(DriverServer&&) = delete;

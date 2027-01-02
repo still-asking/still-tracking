@@ -20,7 +20,7 @@ std::variant<std::vector<driver::AcceptedDevice>, Refusal> ConnectedDevices::add
 
   const std::scoped_lock lock(mutex_);
   // a copy, so that nothing changes when one device is refused
-  auto devices = devices_;
+  auto entries = entries_;
   auto number = last_number_;
   std::vector<driver::AcceptedDevice> accepted;
   for (const auto& device : request.devices) {
@@ -32,8 +32,8 @@ std::variant<std::vector<driver::AcceptedDevice>, Refusal> ConnectedDevices::add
           .message = std::format("driver '{}' has no model '{}'", request.program, device.model),
           .field = "/devices"};
     }
-    if (std::ranges::any_of(devices, [&](const auto& other) {
-          return other.program == request.program && other.key == device.key;
+    if (std::ranges::any_of(entries, [&](const auto& other) {
+          return other.device.program == request.program && other.device.key == device.key;
         })) {
       return Refusal{.code = "already_connected",
                      .message = std::format("device '{}' is already connected", device.key),
@@ -45,29 +45,68 @@ std::variant<std::vector<driver::AcceptedDevice>, Refusal> ConnectedDevices::add
       streams.push_back({.key = stream.key, .number = ++number});
     }
     accepted.push_back({.key = device.key, .streams = streams});
-    devices.push_back({.program = request.program,
-                       .key = device.key,
-                       .model = device.model,
-                       .streams = std::move(streams)});
+    entries.push_back({.device = {.program = request.program,
+                                  .key = device.key,
+                                  .model = device.model,
+                                  .streams = std::move(streams)}});
   }
 
-  devices_ = std::move(devices);
+  entries_ = std::move(entries);
   last_number_ = number;
   return accepted;
 }
 
+ConnectedDevices::Entry* ConnectedDevices::find(const DeviceName& name) {
+  const auto found = std::ranges::find_if(entries_, [&](const auto& entry) {
+    return entry.device.program == name.program && entry.device.key == name.key;
+  });
+  return found == entries_.end() ? nullptr : &*found;
+}
+
+void ConnectedDevices::start_sending_settings(const driver::ConnectRequest& request,
+                                              const SendSettings& send_settings) {
+  const std::scoped_lock lock(mutex_);
+  for (const auto& device : request.devices) {
+    if (auto* entry = find({.program = request.program, .key = device.key})) {
+      entry->send_settings = send_settings;
+    }
+  }
+}
+
 void ConnectedDevices::remove(const driver::ConnectRequest& request) {
   const std::scoped_lock lock(mutex_);
-  std::erase_if(devices_, [&](const auto& device) {
-    return device.program == request.program &&
-           std::ranges::find(request.devices, device.key, &driver::Device::key) !=
+  std::erase_if(entries_, [&](const auto& entry) {
+    return entry.device.program == request.program &&
+           std::ranges::find(request.devices, entry.device.key, &driver::Device::key) !=
                request.devices.end();
   });
 }
 
+void ConnectedDevices::send_settings(const DeviceName& name, const Settings& values) {
+  const std::scoped_lock lock(mutex_);
+  const auto* entry = find(name);
+  if (entry != nullptr && entry->send_settings) {
+    entry->send_settings(
+        driver::SettingsRequest{.request = ++last_request_, .device = name.key, .values = values});
+  }
+}
+
+void ConnectedDevices::save_applied(const DeviceName& name, const Settings& applied) {
+  const std::scoped_lock lock(mutex_);
+  if (auto* entry = find(name)) {
+    for (const auto& [setting, value] : applied) {
+      entry->device.applied[setting] = value;
+    }
+  }
+}
+
 std::vector<ConnectedDevice> ConnectedDevices::list() const {
   const std::scoped_lock lock(mutex_);
-  return devices_;
+  std::vector<ConnectedDevice> devices;
+  for (const auto& entry : entries_) {
+    devices.push_back(entry.device);
+  }
+  return devices;
 }
 
 }  // namespace stilltracking::devices

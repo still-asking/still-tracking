@@ -47,7 +47,7 @@ TEST_CASE("open with a file that cannot be used refuses every command and keeps 
   const auto path = folder.file("project.json");
   write_text(path, text);
 
-  const stilltracking::devices::ConnectedDevices connected{test_drivers()};
+  stilltracking::devices::ConnectedDevices connected{test_drivers()};
   project::RunningProject running(project::open_project(path, test_drivers()), connected);
   const auto result =
       running.execute({.revision = 0, .change = project::RenameProject{.name = "Renamed"}}, "test");

@@ -35,8 +35,8 @@ constexpr logging::Event not_started = logging::Event{"not_started"};
 constexpr logging::Event stopped = logging::Event{"stopped"};
 constexpr logging::Logger logger = logging::Logger{"main"};
 
-// Ctrl+C, and the stop of a container. every thread started later ignores them, so that only
-// sigwait receives them
+// Ctrl+C, and the stop of a container. blocked in every thread, so that they wake up sigwait in
+// main instead of killing the program. main then returns, and the destructors stop all the threads
 sigset_t block_stop_signals() {
   sigset_t signals = {};
   sigemptyset(&signals);
@@ -74,10 +74,11 @@ int main(int argc, char** argv) {
 
     const auto drivers = driver::load_descriptions(configuration.drivers);
     devices::ConnectedDevices connected_devices(drivers);
-    const project::RunningProject running(project::open_project(configuration.project, drivers),
-                                          connected_devices);
-    devices::DriverServer driver_server(configuration.driver_address,
-                                        std::get<config::DriverKey>(key), connected_devices);
+    project::RunningProject running(project::open_project(configuration.project, drivers),
+                                    connected_devices);
+    devices::DriverServer driver_server(
+        configuration.driver_address, std::get<config::DriverKey>(key), connected_devices,
+        [&](const driver::ConnectRequest& request) { running.send_settings(request); });
     if (const auto refusal = driver_server.start()) {
       return stop_with(*refusal, path);
     }

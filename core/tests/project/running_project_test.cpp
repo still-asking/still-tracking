@@ -333,7 +333,7 @@ TEST_CASE("changed setting is used for the next detection") {
                   .instance = std::make_shared<Receiver>(std::move(x))});
   graph.connect({.from = "first", .output = "detections", .to = "receiver", .input = "in"});
   const TestFolder folder;
-  const devices::ConnectedDevices connected{test_drivers()};
+  devices::ConnectedDevices connected{test_drivers()};
   project::RunningProject running(
       {.path = folder.file("project.json"), .project = test_project(), .graphs = std::move(graphs)},
       connected);

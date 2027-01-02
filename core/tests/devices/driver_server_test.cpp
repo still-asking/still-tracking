@@ -10,7 +10,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cstddef>
-#include <format>
 #include <memory>
 #include <stilltracking/driver_messages.hpp>
 #include <string>
@@ -18,6 +17,7 @@
 #include <variant>
 
 #include "devices/connected_devices.hpp"
+#include "test_driver.hpp"
 #include "test_drivers.hpp"
 
 namespace config = stilltracking::config;
@@ -25,46 +25,6 @@ namespace devices = stilltracking::devices;
 namespace driver = stilltracking::driver;
 
 namespace {
-
-driver::ConnectRequest request_for(const std::string& device) {
-  return {.token = "key",
-          .program = "driver-sim",
-          .version = "0.1.0",
-          .devices = {{.key = device, .model = "sim-detector"}}};
-}
-
-// a driver that is connected as long as this object lives
-class TestDriver {
- private:
-  httplib::ws::WebSocketClient client_;
-  std::string answer_;
-
- public:
-  TestDriver(const devices::DriverServer& server, const std::string& first_message)
-      : client_(std::format("ws://127.0.0.1:{}/drivers", server.port())) {
-    client_.connect();
-    client_.send(first_message);
-    client_.read(answer_);
-  }
-  TestDriver(const devices::DriverServer& server, const driver::ConnectRequest& request)
-      : TestDriver(server, driver::write(driver::DriverMessage{request})) {}
-
-  driver::CoreMessage answer() const {
-    return std::get<driver::CoreMessage>(driver::read_core_message(answer_));
-  }
-
-  // the reason of the refusal, or "accepted"
-  std::string outcome() const {
-    const auto message = answer();
-    const auto* refused = std::get_if<driver::Refused>(&message);
-    return refused == nullptr ? "accepted" : refused->reason;
-  }
-
-  bool closed_by_core() {
-    std::string ignored;
-    return client_.read(ignored) == httplib::ws::Fail;
-  }
-};
 
 struct Fixture {
   devices::ConnectedDevices connected{test_drivers()};
@@ -76,14 +36,8 @@ struct Fixture {
     REQUIRE_FALSE(server->start().has_value());
   }
 
-  // the server sees the end of a connection a little later
   bool has_devices(std::size_t count) const {
-    constexpr int attempts = 300;
-    constexpr std::chrono::milliseconds pause{10};
-    for (int i = 0; i < attempts && connected.list().size() != count; ++i) {
-      std::this_thread::sleep_for(pause);
-    }
-    return connected.list().size() == count;
+    return becomes_true([&] { return connected.list().size() == count; });
   }
 };
 

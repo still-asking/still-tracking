@@ -25,6 +25,8 @@ constexpr logging::Event server_started = logging::Event{"server_started"};
 constexpr logging::Event driver_connected = logging::Event{"driver_connected"};
 constexpr logging::Event driver_disconnected = logging::Event{"driver_disconnected"};
 constexpr logging::Event driver_refused = logging::Event{"driver_refused"};
+constexpr logging::Event message_ignored = logging::Event{"message_ignored"};
+constexpr logging::Event setting_refused = logging::Event{"setting_refused"};
 
 // a check every second. after two with no answer, the third one disconnects the driver
 constexpr int seconds_between_checks = 1;
@@ -40,10 +42,12 @@ void refuse_shared_port(socket_t socket) {
 }  // namespace
 
 DriverServer::DriverServer(config::Address address, config::DriverKey key,
-                           ConnectedDevices& devices)
+                           ConnectedDevices& devices,
+                           std::function<void(const driver::ConnectRequest&)> on_connected)
     : address_(std::move(address)),
       key_(std::move(key)),
       devices_(devices),
+      on_connected_(std::move(on_connected)),
       server_(std::make_unique<httplib::Server>()) {
   server_->set_socket_options(refuse_shared_port);
   server_->set_websocket_ping_interval(seconds_between_checks);
@@ -96,9 +100,7 @@ std::variant<driver::ConnectRequest, Refusal> DriverServer::accept(httplib::ws::
                    .field = "/type"};
   }
   if (request->token != key_.value) {
-    return Refusal{.code = "wrong_token",
-                   .message = "the driver key is not the one of this core",
-                   .field = "/token"};
+    return Refusal{.code = "wrong_token", .message = "invalid driver key", .field = "/token"};
   }
 
   auto accepted = devices_.add(*request);
@@ -109,6 +111,26 @@ std::variant<driver::ConnectRequest, Refusal> DriverServer::accept(httplib::ws::
       .core = std::string(core_version),
       .devices = std::get<std::vector<driver::AcceptedDevice>>(std::move(accepted))}}));
   return std::move(*request);
+}
+
+std::optional<Refusal> DriverServer::receive(const driver::ConnectRequest& sender,
+                                             const std::string& text) {
+  const auto message = driver::read_driver_message(text);
+  if (const auto* refusal = std::get_if<Refusal>(&message)) {
+    return *refusal;
+  }
+  if (const auto* result =
+          std::get_if<driver::SettingsResult>(&std::get<driver::DriverMessage>(message))) {
+    devices_.save_applied({.program = sender.program, .key = result->device}, result->applied);
+    for (const auto& rejected : result->rejected) {
+      logger.warn(setting_refused, rejected.message,
+                  {{"driver", sender.program},
+                   {"device", result->device},
+                   {"setting", rejected.name},
+                   {"reason", rejected.reason}});
+    }
+  }
+  return std::nullopt;
 }
 
 void DriverServer::serve(httplib::ws::WebSocket& socket) {
@@ -129,9 +151,26 @@ void DriverServer::serve(httplib::ws::WebSocket& socket) {
                {"devices", request.devices.size()}});
   // no limit from here: the checks of the connection find a driver that no longer answers
   socket.set_read_timeout(0);
+  devices_.start_sending_settings(request, [&socket](const driver::SettingsRequest& settings) {
+    socket.send(driver::write(driver::CoreMessage{settings}));
+  });
+  if (on_connected_) {
+    on_connected_(request);
+  }
+
+  bool warned = false;  // once for each connection, because a driver can send many messages
   std::string message;
-  while (socket.read(message) != httplib::ws::Fail) {
-    // the messages that follow are not used yet
+  for (auto kind = socket.read(message); kind != httplib::ws::Fail; kind = socket.read(message)) {
+    if (kind != httplib::ws::Text) {
+      continue;  // the detections are not used yet
+    }
+    const auto refusal = receive(request, message);
+    if (refusal && !warned) {
+      warned = true;
+      logger.warn(
+          message_ignored, refusal->message,
+          {{"driver", request.program}, {"code", refusal->code}, {"field", refusal->field}});
+    }
   }
   devices_.remove(request);
   logger.info(driver_disconnected, "driver disconnected", {{"driver", request.program}});
